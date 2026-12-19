@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! Images, options and errors.
 
@@ -212,6 +213,15 @@ fn messages_give_the_values() {
             }
             .to_string(),
             "the 8-bit color (1, 2, 3, 4) of the pixel at (5, 6) is not in the palette",
+        ),
+        (
+            EncodeError::ColorTypeMismatch {
+                x: 5,
+                y: 6,
+                reason: "it is not opaque",
+            }
+            .to_string(),
+            "the imposed color type cannot store the pixel at (5, 6): it is not opaque",
         ),
         (
             EncodeError::OutputTooLarge.to_string(),

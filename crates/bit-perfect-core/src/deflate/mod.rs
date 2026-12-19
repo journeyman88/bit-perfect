@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! DEFLATE (RFC 1951) and zlib (RFC 1950) compressor whose output is identical
 //! on every machine: it depends only on the version of the library, the data

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! The data for the compressors is the same on every platform, and the check
 //! of their output detects errors.

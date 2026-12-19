@@ -1,0 +1,20 @@
+[package]
+name = "bit-perfect-png"
+description = "PNG encoder whose output is identical on every machine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+bit-perfect-core.workspace = true
+
+[dev-dependencies]
+bit-perfect-conformance = { path = "../bit-perfect-conformance" }
+lodepng = { version = "3.12", default-features = false, features = ["rust_backend"] }
+oxipng = { version = "10.2", default-features = false, features = ["parallel"] }
+png = "0.18"
+rayon = "1.12"
+
+[lints]
+workspace = true

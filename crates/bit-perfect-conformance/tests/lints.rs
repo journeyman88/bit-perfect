@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! The Clippy configuration rejects the code it is meant to reject.
 //!

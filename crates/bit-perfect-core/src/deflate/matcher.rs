@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! Search of earlier occurrences of the bytes at a position.
 //!
@@ -12,10 +13,10 @@ pub const WINDOW: usize = 32768;
 /// The entry of a position is replaced when the distance reaches `WINDOW`, so
 /// the longest distance of the format is not used.
 const MAX_DISTANCE: u32 = 32767;
-/// Beyond this, three literals usually cost less than a match.
-const MAX_DISTANCE_3: u32 = 4096;
 
-const HASH3_BITS: u32 = 14;
+/// Only the last position of each hash is kept, and in photographs matches of
+/// three bytes save up to a tenth: collisions must be rare.
+const HASH3_BITS: u32 = 18;
 const HASH4_BITS: u32 = 16;
 
 /// Bytes read by the hashes.
@@ -114,7 +115,7 @@ impl ChainMatcher {
 
         let mut best = None;
         let mut best_length = longer_than;
-        if best_length < MIN_MATCH && current - near <= MAX_DISTANCE_3 {
+        if best_length < MIN_MATCH && current - near <= MAX_DISTANCE {
             let distance = current - near;
             let start = position - distance as usize;
             if data[start..start + 3] == data[position..position + 3] {
@@ -189,7 +190,7 @@ impl TreeMatcher {
         self.head4[hash4] = current;
 
         let mut best_length = MIN_MATCH - 1;
-        if current - near <= MAX_DISTANCE_3 {
+        if current - near <= MAX_DISTANCE {
             let distance = current - near;
             let start = position - distance as usize;
             if data[start..start + 3] == data[position..position + 3] {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! The manifests keep the published crates at one exact version and under
 //! the lints of the workspace.

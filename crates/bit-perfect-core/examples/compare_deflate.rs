@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! Compares size and speed with zlib and libdeflate on the benchmark data:
 //! `cargo run --release -p bit-perfect-core --example compare_deflate`.

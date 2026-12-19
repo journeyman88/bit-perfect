@@ -7,10 +7,12 @@ from the previous release, or "none".
 
 ### Output changes
 
-None: there is no encoder yet.
+PNG: first version.
 
 ### Added
 
+- The PNG encoder, `bit_perfect::png::PngEncoder`, behind the feature `png`,
+  which is enabled by default.
 - The common interface: `ImageEncoder`, source images, options, palettes,
   metadata and errors.
 - DEFLATE and zlib compression at efforts 0 to 9, for the use of the encoders.

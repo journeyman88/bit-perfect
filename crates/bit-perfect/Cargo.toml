@@ -7,8 +7,14 @@ rust-version.workspace = true
 license.workspace = true
 readme = "../../README.md"
 
+[features]
+default = ["png"]
+# The PNG encoder.
+png = ["dep:bit-perfect-png"]
+
 [dependencies]
 bit-perfect-core.workspace = true
+bit-perfect-png = { workspace = true, optional = true }
 
 [lints]
 workspace = true

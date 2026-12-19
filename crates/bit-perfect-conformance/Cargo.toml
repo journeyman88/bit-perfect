@@ -18,6 +18,11 @@ libdeflater = "1.25"
 flate2 = { version = "1.1", default-features = false, features = ["zlib"] }
 # Built from its own sources: the system library could be another version.
 libz-sys = { version = "1.1", features = ["static"] }
+# The reference implementation of PNG, also built from its own sources.
+libpng-sys = { version = "1.1.11", features = ["build"] }
+
+[build-dependencies]
+cc = "1.1"
 
 [dev-dependencies]
 serde_json = "1"

@@ -41,7 +41,9 @@ and `conformance-kit` as they are.
 
 - New crate `bit-perfect-png`; `bit-perfect` gets the feature `png`.
 - `bit-perfect-core`: a new variant of `EncodeError`, for an image that the
-  imposed color type cannot store.
+  imposed color type cannot store; DEFLATE finds more matches of three bytes, so
+  its output and its golden hashes change.
 - Runtime dependencies: none besides `bit-perfect-core`.
 - New dev-dependencies, to check files and compare sizes: `png`, `lodepng` and
-  `oxipng`.
+  `oxipng`; libpng, the reference implementation, in the conformance crate, which
+  builds it from its own sources.

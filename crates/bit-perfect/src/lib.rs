@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! Lossless image encoders whose output is identical on every machine.
 //!
@@ -23,10 +24,37 @@
 //! }
 //! ```
 //!
-//! No encoder is available yet.
+//! Each format is a feature of the crate, with a module of the same name:
+//!
+//! | Feature | Encoder | Enabled by default |
+//! |---|---|---|
+//! | `png` | `png::PngEncoder` | yes |
+#![cfg_attr(
+    feature = "png",
+    doc = r#"
+A PNG file at the highest effort:
+
+```
+use bit_perfect::png::PngEncoder;
+use bit_perfect::{
+    ChannelLayout, Effort, EncodeOptions, ImageEncoder, ImageView, Metadata, Samples,
+};
+
+let rgb = [255, 0, 0, 0, 255, 0];
+let image = ImageView::new(2, 1, ChannelLayout::Rgb, Samples::U8(&rgb))?;
+let options = EncodeOptions::default().with_effort(Effort::MAX);
+let file = PngEncoder::new().encode(image, &Metadata::default(), &options)?;
+# assert!(file.starts_with(b"\x89PNG"));
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+"#
+)]
 
 pub use bit_perfect_core::{
     ChannelLayout, Effort, EncodeError, EncodeOptions, EncodedPayload, FormatInfo, ImageEncoder,
     ImageView, InputError, Metadata, MetadataKind, Palette, PayloadColor, PayloadLayout, Preset,
     Samples,
 };
+
+#[cfg(feature = "png")]
+pub use bit_perfect_png as png;

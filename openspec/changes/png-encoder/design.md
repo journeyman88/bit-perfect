@@ -37,48 +37,134 @@ defaults must be good for all of them, and presets serve those who know more.
 4. **Trial** compression of the candidates at a low effort.
 5. **Final** compression of the best ones at the requested effort.
 
+The trial answers the question left open by the DEFLATE change: a separate size
+estimate is not needed, because low efforts are fast enough.
+
 Steps 3 to 5 run in parallel with the helper of core. Rows are filtered from the
 original pixels, not from other filtered rows, so groups of rows are independent
-too.
+too. The groups have a fixed size, so what a strategy remembers of the rows
+before does not depend on the threads.
+
+Images whose rows take at most 64 KiB skip the trial: it says little about them,
+and compressing every candidate completely is cheap.
+
+A candidate is only a form and the filter of each row. The filtered copy is made
+when it is compressed and dropped right after, so the memory does not grow with
+the number of candidates.
 
 ### Forms
 
-The form with the fewest bits per pixel usually wins. Those that can compete with
-it are a palette against gray or direct colors with a similar depth, for example
-8-bit indices against 8-bit gray. Low efforts take the first by a fixed order of
-preference; from the middle efforts on, up to two or three are tried.
+Forms are ordered by the size they would have if compression halved the pixels
+but not the palette; on a tie, the form without a palette comes first. So a small
+image does not get a palette that costs more than it saves. Low efforts take the
+first form; from the middle efforts on, up to three are tried: no palette, and a
+palette in two orders.
 
 A palette chosen by the encoder has the non-opaque colors first, because `tRNS`
 can stop at the last of them. Within the two groups, the orders tried are first
 appearance, which suits flat graphics, and brightness, which makes neighboring
 indices similar and filters useful. A requested palette keeps its order.
 
+A transparent gray level is never used below 8 bits. It is valid, and libpng and
+the `png` crate read it, but Pillow and LodePNG show the pixels as opaque. A
+palette with the same bits costs a few dozen bytes more and works everywhere.
+
 ### Filters
 
 | Strategy | Choice for each row |
 |---|---|
-| Fixed | the same filter for every row |
-| Smallest sum | least sum of the absolute values of the bytes, as signed |
+| None | no filter |
+| Sum | least sum of the absolute values of the bytes, as signed |
 | Entropy | least estimated size of the bytes of the row, with the fixed-point costs of core |
 | Pairs | fewest distinct pairs of neighboring bytes |
+| Repetitions | least estimated size after removing what the rows already chosen contain |
 
-For indices and for depths below 8 bits the strategy without filters is always
-among the candidates, since it usually wins.
+"Repetitions" was not in the first version of this design. It walks the row with
+a hash table of the last rows, as a fast compressor would: each repetition costs
+the logarithm of its distance, and the other bytes their entropy. Two variants
+count repetitions from three or from four bytes: the first is better on noisy
+images, the second on repeated areas. Each of them alone gives smaller files than
+trying all the other strategies together, and beats compressing each candidate
+row with a real compressor, which takes longer.
 
-| Effort | Strategies tried |
-|---|---|
-| 0-1 | one, by form: none for indices, a fixed filter for the others |
-| 2-4 | one adaptive strategy, or none for indices |
-| 5-6 | a few |
-| 7-9 | all those of the preset, with more forms compressed at full effort |
+With them, these additions gained less than 0.1% and were left out: the other
+fixed filters, the entropy of pairs, and costs estimated over many rows.
 
-`Photo` favors entropy and smallest sum and gives up palettes early; `Graphics`
-favors no filter, pairs and the orders of the palette; `Picture` is between them;
-`Generic` tries the most different strategies. The exact lists are chosen by
-measurement, recorded here, and fixed by the golden hashes.
+The filters of the other forms, for each effort and preset:
 
-The trial compression answers the question left open by the DEFLATE change: a
-separate size estimate is not needed, because low efforts are fast enough.
+| Effort | Generic | Photo | Picture | Graphics |
+|---|---|---|---|---|
+| 0 | sum | sum | sum | sum |
+| 1 | entropy | entropy | entropy | entropy |
+| 2 | pairs | pairs | pairs | none, pairs |
+| 3-4 | none, pairs | pairs | pairs | none, pairs |
+| 5 | none, rep. 3 | rep. 3 | rep. 4 | none, rep. 4 |
+| 6-8 | none, rep. 3, rep. 4 | rep. 3, rep. 4 | rep. 3, rep. 4 | none, rep. 3, rep. 4 |
+| 9 | all | all but none | all but none | all |
+
+For palettes and for less than 8 bits per sample:
+
+| | Orders | Filters |
+|---|---|---|
+| Below the threshold | first appearance (`Photo`: brightness) | none (`Photo`: sum) |
+| From the threshold | both | none, sum |
+| From effort 7, if above the threshold | both | none, sum, rep. 3 |
+
+The threshold is effort 3 for `Graphics`, 5 for `Generic` and `Picture`, 8 for
+`Photo`. The trial runs at effort 1, and at effort 3 for effort 9. One candidate
+is compressed completely up to effort 7, two at effort 8 and three at effort 9.
+
+### Measurements
+
+Thousands of bytes on the real images of `docs/tuning-images.md`, preset
+`Generic`, on a processor with 16 threads. libpng and the `png` crate, here with
+adaptive filters, use one thread.
+
+| | graphics | painting | photo | photo16 | scan | texture | total | seconds |
+|---|---|---|---|---|---|---|---|---|
+| libpng 1 | 9576 | 32771 | 23687 | 7672 | 7769 | 5415 | 86890 | 2.84 |
+| libpng 6 | 8627 | 28436 | 23266 | 7355 | 7845 | 4680 | 80209 | 12.66 |
+| libpng 9 | 8476 | 27823 | 23162 | 7355 | 7754 | 4623 | 79192 | 54.53 |
+| png fastest | 10186 | 30678 | 25951 | 8176 | 9021 | 5068 | 89081 | 0.31 |
+| png 9 | 8241 | 28504 | 22983 | 7545 | 7175 | 4786 | 79233 | 52.34 |
+| oxipng 2 | 6993 | 24997 | 21747 | 7241 | 6462 | 4143 | 71583 | 20.01 |
+| oxipng 4 | 6924 | 24830 | 21659 | 7240 | 6432 | 4130 | 71214 | 37.68 |
+| oxipng 6 | 6910 | 24794 | 21549 | 7240 | 6354 | 4120 | 70966 | 83.58 |
+| effort 0 | 8349 | 27177 | 23145 | 7618 | 7207 | 4520 | 78017 | 0.57 |
+| effort 1 | 8260 | 27038 | 22908 | 7562 | 7065 | 4495 | 77328 | 0.67 |
+| effort 2 | 8108 | 26737 | 22673 | 7514 | 6920 | 4432 | 76383 | 0.73 |
+| effort 3 | 7841 | 26572 | 22605 | 7512 | 6878 | 4398 | 75807 | 1.61 |
+| effort 4 | 7792 | 26410 | 22556 | 7512 | 6844 | 4365 | 75478 | 1.69 |
+| effort 5 | 7728 | 26090 | 22294 | 7504 | 6728 | 4326 | 74670 | 2.72 |
+| effort 6 | 7666 | 25832 | 22249 | 7504 | 6703 | 4299 | 74253 | 4.44 |
+| effort 7 | 6994 | 24908 | 21672 | 7262 | 6373 | 4163 | 71371 | 7.53 |
+| effort 8 | 6924 | 24717 | 21514 | 7236 | 6337 | 4118 | 70847 | 17.86 |
+| effort 9 | 6871 | 24665 | 21497 | 7235 | 6330 | 4105 | 70703 | 42.62 |
+
+With one thread, efforts 1, 2, 5 and 7 take 3, 3, 14 and 40 seconds.
+
+On the 16-bit photographs libpng gives files 2% smaller than efforts 0 to 6, which
+take less time; from effort 7 on ours are smaller. Its compressor drops short
+matches when the rows are filtered, which suits noisy low bytes.
+
+The presets mostly save time: at effort 5, `Photo` takes a fifth less than
+`Generic` on this collection with the same size on photographs, `Picture` gives
+the smallest paintings and `Graphics` the smallest graphics. Only three of the
+images have at most 256 colors and come from a palette, so the choices about
+palettes are the least tested.
+
+### Change to DEFLATE
+
+The same filtered rows were up to 8% larger than with libdeflate at its highest
+level on some photographs and scans. Matches of three bytes were looked for only
+within 4096 bytes, in a table so small that most were overwritten. Now they are
+looked for in the whole window, with 2^18 entries: up to 10% less on those
+images, at the same speed. The costs assumed for the first pass of the optimal
+parser now favor short matches too.
+
+On random bytes efforts 0 to 6 give 0.6% more than before, since matches of three
+bytes far away do not pay off there. It is a rare case, and the best compression
+for it is none.
 
 ### Imposed color type
 
@@ -143,7 +229,8 @@ short, and no dependency is needed.
 
 ### Verification
 
-- The conformance kit, with `png` and `lodepng` as independent decoders.
+- The conformance kit, with libpng, `png` and `lodepng` as independent decoders.
+  A warning of libpng counts as an error.
 - For each reduction, an image that allows it and one that misses it by a single
   pixel.
 - The chunks of the files, read by a small parser in the tests that checks order
@@ -155,12 +242,13 @@ short, and no dependency is needed.
   command line, because the images of the repository are all generated. Tuning
   needs real photographs, scans, paintings and graphics, in similar amounts.
 
-Approaching `oxipng` is an aim to measure, not a requirement.
+Approaching `oxipng` was an aim to measure, not a requirement. At effort 9 the
+files are smaller than those of its highest level.
 
 ## Risks / Trade-offs
 
-- [Candidates multiply memory, as each is a filtered copy of the image] → only
-  the best are kept after the trial, and their number is limited by the effort.
+- [Each form is a copy of the image in memory] → at most three, and the filtered
+  copies exist only while they are compressed.
 - [Tuning on generated images] → the comparison tool reads real files; before the
   hashes are recorded it must run on real images of every kind the presets name,
   so that none is favored.
@@ -171,7 +259,5 @@ Approaching `oxipng` is an aim to measure, not a requirement.
 
 ## Open Questions
 
-- The exact candidates of each effort and preset, to be settled with the
-  comparison tool.
 - Whether to offer a function that writes the header chunks from a layout, for
   those who embed payloads.

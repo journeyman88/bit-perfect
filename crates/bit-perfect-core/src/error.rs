@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 use std::error::Error;
 use std::fmt;
@@ -76,6 +77,14 @@ pub enum EncodeError {
         x: u32,
         y: u32,
     },
+    /// The color type imposed on the encoder cannot store a pixel exactly. It
+    /// is the first such pixel in row order.
+    ColorTypeMismatch {
+        x: u32,
+        y: u32,
+        /// Such as "it is not opaque".
+        reason: &'static str,
+    },
     /// The output is larger than the format allows.
     OutputTooLarge,
 }
@@ -110,6 +119,10 @@ impl fmt::Display for EncodeError {
             } => write!(
                 f,
                 "the {bit_depth}-bit color ({r}, {g}, {b}, {a}) of the pixel at ({x}, {y}) is not in the palette"
+            ),
+            Self::ColorTypeMismatch { x, y, reason } => write!(
+                f,
+                "the imposed color type cannot store the pixel at ({x}, {y}): {reason}"
             ),
             Self::OutputTooLarge => f.write_str("the output is larger than the format allows"),
         }

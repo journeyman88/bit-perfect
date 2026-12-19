@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 /// The checksum of RFC 1950.
 pub fn adler32(data: &[u8]) -> u32 {

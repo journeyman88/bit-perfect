@@ -37,6 +37,10 @@ SHALL recognize:
 - at most 256 distinct colors, stored as a palette;
 - gray levels and indices that fit in 1, 2 or 4 bits.
 
+The encoder SHALL NOT combine a transparent gray level with less than 8 bits per
+sample: it is valid, but common decoders ignore the transparency. A palette or 8
+bits SHALL be used instead.
+
 #### Scenario: Two opaque colors
 - **WHEN** a large RGBA image contains only two opaque colors
 - **THEN** it is stored with 1 bit per pixel
@@ -44,6 +48,10 @@ SHALL recognize:
 #### Scenario: Transparent pixels of different colors
 - **WHEN** an image with more than 256 colors has fully transparent pixels of two different colors
 - **THEN** alpha is stored for each pixel, and both colors are kept
+
+#### Scenario: Few gray levels, one transparent
+- **WHEN** a large image has four gray levels, and all the pixels of one of them, and no others, are fully transparent
+- **THEN** it is stored with a palette and 2 bits per pixel
 
 #### Scenario: Samples that need 16 bits
 - **WHEN** one sample of a 16-bit image is not a multiple of 257

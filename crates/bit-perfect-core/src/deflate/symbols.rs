@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! Literals, matches and their symbols (RFC 1951, section 3.2.5).
 

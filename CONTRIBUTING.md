@@ -15,6 +15,7 @@ Specs, documentation and code comments are in English.
 - `crates/bit-perfect/`: the crate users depend on.
 - `crates/bit-perfect-core/`: common types, and the internal primitives that are
   not tied to one image format, such as Huffman codes and DEFLATE.
+- `crates/bit-perfect-png/`: the PNG encoder.
 - `crates/bit-perfect-conformance/`: checks and test tools, never published.
 
 ## Keeping the output identical everywhere
@@ -58,6 +59,16 @@ and libdeflate:
 cargo run --release -p bit-perfect-core --example compare_deflate
 ```
 
+The same for PNG, compared with libpng, the `png` crate and oxipng. The benchmark images
+are generated; give it real PNG files too, because what works on one kind of
+image may not work on another. [`docs/tuning-images.md`](docs/tuning-images.md)
+lists those used so far:
+
+```sh
+cargo run --release -p bit-perfect-png --example compare_png
+cargo run --release -p bit-perfect-png --example compare_png -- -p photo test-imgs
+```
+
 ## Checks
 
 The tests need a C compiler, for the libraries they compare with. The published
@@ -66,6 +77,7 @@ crates do not.
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo clippy -p bit-perfect --no-default-features --locked -- -D warnings
 cargo test --workspace --locked
 cargo test --workspace --release --locked
 cargo test -p bit-perfect-conformance --test lints --locked -- --ignored

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! The test images are the same on every platform and cover what they must.
 
@@ -54,4 +55,15 @@ fn images_cover_the_cases() {
     assert!(has(&|i| colors(i)
         .iter()
         .any(|c| ![0, 65535].contains(&c[3]))));
+}
+
+#[test]
+fn benchmark_images_are_distinct() {
+    let images = images::benchmark();
+    let names: BTreeSet<_> = images.iter().map(|(name, _)| name).collect();
+    assert_eq!(names.len(), images.len());
+    for (name, image) in &images {
+        let colors: BTreeSet<_> = image.rgba16().into_iter().collect();
+        assert!(colors.len() > 1, "{name}");
+    }
 }

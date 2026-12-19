@@ -35,6 +35,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Without any format, then with each one alone.
+      - run: cargo clippy -p bit-perfect --no-default-features --locked -- -D warnings
+      - run: cargo clippy -p bit-perfect --no-default-features --features png --locked -- -D warnings
       # Checks that the lints still reject what they are meant to reject.
       - run: cargo test -p bit-perfect-conformance --test lints --locked -- --ignored
   test:

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! Minimum-cost parsing: the cheapest sequence of literals and matches for
 //! given costs of the symbols, which are then estimated again from the result.
@@ -56,10 +57,16 @@ impl Costs {
         for &byte in data {
             histogram.litlen[usize::from(byte)] += 1;
         }
-        // As if one token in four were a match, of any length and distance.
-        let share = u32::try_from(data.len() / 100).expect("a segment") + 1;
-        histogram.litlen[257..].fill(share);
-        histogram.distance.fill(share);
+        // As if there were a match for every two literals, of any distance and
+        // mostly short. Costs that are too high for short matches would last:
+        // what does not occur in a pass looks expensive to the next.
+        let count = u32::try_from(data.len()).expect("a segment");
+        let mut left = count / 2;
+        for frequency in &mut histogram.litlen[257..] {
+            *frequency = left / 3 + 1;
+            left -= left / 3;
+        }
+        histogram.distance.fill(count / 30 + 1);
         Self::new(&histogram)
     }
 }

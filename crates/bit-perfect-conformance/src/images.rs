@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 The bit-perfect Authors
 
 //! The images the encoders are tested on, generated with integer arithmetic
 //! so that they are the same on every platform.
@@ -269,4 +270,174 @@ impl Random {
         let [a, b, ..] = (z ^ (z >> 31)).to_be_bytes();
         u16::from_be_bytes([a, b])
     }
+}
+
+/// Images that look like real ones of several kinds, to compare sizes. The
+/// part of the name before the first `-` is the kind.
+pub fn benchmark() -> Vec<(&'static str, Image)> {
+    const WIDTH: u32 = 320;
+    const HEIGHT: u32 = 240;
+    let image = |layout, samples| Image {
+        width: WIDTH,
+        height: HEIGHT,
+        layout,
+        samples,
+    };
+    let coordinates = || (0..HEIGHT).flat_map(|y| (0..WIDTH).map(move |x| (x, y)));
+    let byte = |v: i32| u8::try_from(v.clamp(0, 255)).expect("in range");
+    let mut random = Random(1);
+    // From 0 to `amount` - 1.
+    let mut grain = |amount: i32| i32::from(random.next_u16()) % amount;
+
+    let photo = coordinates()
+        .flat_map(|(x, y)| {
+            let light = clouds(x, y, 1, 64, 5) / 256;
+            let noise = grain(7);
+            let tint = clouds(x, y, 2, 128, 2) / 1024;
+            [
+                light + noise,
+                light * 7 / 8 + tint + grain(5),
+                light * 3 / 4 + noise,
+            ]
+            .map(byte)
+        })
+        .collect();
+    let photo16 = coordinates()
+        .map(|(x, y)| {
+            let value = clouds(x, y, 3, 64, 6) * 3 / 4 + grain(256);
+            u16::try_from(value).expect("in range")
+        })
+        .collect();
+    let picture = coordinates()
+        .flat_map(|(x, y)| {
+            // Brush strokes: flat areas with soft borders.
+            let stroke = clouds(x, y * 3, 4, 48, 2);
+            let level = stroke / 8192;
+            let soft = (stroke % 8192 - 7168).max(0) / 1024 * 4;
+            [
+                40 + level * 24 + soft,
+                30 + level * 20 + soft,
+                90 + level * 8,
+            ]
+            .map(byte)
+        })
+        .collect();
+    let screen = coordinates()
+        .flat_map(|(x, y)| {
+            let mut color = if y < 24 {
+                [52, 58, 70]
+            } else {
+                [250, 250, 252]
+            };
+            if x < 64 && y >= 24 {
+                color = if (y / 20) % 5 == 2 {
+                    [66, 133, 244]
+                } else {
+                    [232, 234, 240]
+                };
+            }
+            let (column, line) = (x / 6, y / 12);
+            let shape = hash(column % 23 * 7 + line * 5 % 11, 0, 5);
+            let in_text = (28..228).contains(&y) && line % 4 != 3 && !shape.is_multiple_of(6);
+            if in_text && x % 6 < 5 && (2..9).contains(&(y % 12)) {
+                // Letters with three levels of coverage.
+                let dot = hash(shape % 26, x % 6 + y % 12 * 6, 6) % 5;
+                if dot < 3 {
+                    color = color.map(|v| v * i32::try_from(dot).expect("small") / 3);
+                }
+            }
+            color.map(byte)
+        })
+        .collect();
+    let icon = coordinates()
+        .flat_map(|(x, y)| {
+            let (dx, dy) = (x.abs_diff(160), y.abs_diff(120));
+            let distance = i32::try_from(dx * dx + dy * dy).expect("small");
+            let alpha = (11000 - distance) / 8;
+            let shade = i32::try_from(y).expect("small") / 2;
+            let color = if distance < 4000 {
+                [255, 240, 200]
+            } else {
+                [220 - shade, 90, 40 + shade]
+            };
+            if alpha <= 0 {
+                [0; 4]
+            } else {
+                [color[0], color[1], color[2], alpha].map(byte)
+            }
+        })
+        .collect();
+    let scan = coordinates()
+        .map(|(x, y)| {
+            let paper = 225 + clouds(x, y, 7, 80, 2) / 4096 + grain(6);
+            let in_line = y % 16 > 5 && !hash(x / 9, y / 16, 8).is_multiple_of(5);
+            let ink = in_line && hash(x / 2 % 64 + x / 9, y / 2, 9) % 5 < 2;
+            byte(if ink { paper - 150 - grain(30) } else { paper })
+        })
+        .collect();
+    let mask = coordinates()
+        .map(|(x, y)| {
+            if clouds(x, y, 10, 40, 2) > 32000 {
+                255
+            } else {
+                0
+            }
+        })
+        .collect();
+    vec![
+        (
+            "photo-rgb8",
+            image(ChannelLayout::Rgb, SampleBuf::U8(photo)),
+        ),
+        (
+            "photo-gray16",
+            image(ChannelLayout::Gray, SampleBuf::U16(photo16)),
+        ),
+        (
+            "picture-rgb8",
+            image(ChannelLayout::Rgb, SampleBuf::U8(picture)),
+        ),
+        (
+            "graphics-screen-rgb8",
+            image(ChannelLayout::Rgb, SampleBuf::U8(screen)),
+        ),
+        (
+            "graphics-icon-rgba8",
+            image(ChannelLayout::Rgba, SampleBuf::U8(icon)),
+        ),
+        (
+            "scan-gray8",
+            image(ChannelLayout::Gray, SampleBuf::U8(scan)),
+        ),
+        (
+            "mask-gray8",
+            image(ChannelLayout::Gray, SampleBuf::U8(mask)),
+        ),
+    ]
+}
+
+/// A value for each position of a grid.
+fn hash(x: u32, y: u32, seed: u32) -> u32 {
+    let mut random = Random(u64::from(x) << 40 | u64::from(y) << 16 | u64::from(seed));
+    u32::from(random.next_u16())
+}
+
+/// Smooth noise from 0 to 65535: a grid of random values every `size` pixels,
+/// interpolated, with `octaves` finer and weaker ones on it.
+fn clouds(x: u32, y: u32, seed: u32, size: u32, octaves: u32) -> i32 {
+    let (mut total, mut weights) = (0_u64, 0_u64);
+    for octave in 0..octaves {
+        let cell = (size >> octave).max(1);
+        let (column, line) = (x / cell, y / cell);
+        let (dx, dy) = (x % cell, y % cell);
+        let value = |i, j| u64::from(hash(column + i, line + j, seed * 16 + octave));
+        let mix =
+            |a: u64, b: u64, d: u32| (a * u64::from(cell - d) + b * u64::from(d)) / u64::from(cell);
+        let top = mix(value(0, 0), value(1, 0), dx);
+        let bottom = mix(value(0, 1), value(1, 1), dx);
+        let weight = 1_u64 << (octaves - octave);
+        total += mix(top, bottom, dy) * weight;
+        weights += weight;
+    }
+    i32::try_from(total / weights).expect("at most 65535")
 }
