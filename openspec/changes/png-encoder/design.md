@@ -130,24 +130,20 @@ adaptive filters, use one thread.
 | oxipng 2 | 6993 | 24997 | 21747 | 7241 | 6462 | 4143 | 71583 | 20.01 |
 | oxipng 4 | 6924 | 24830 | 21659 | 7240 | 6432 | 4130 | 71214 | 37.68 |
 | oxipng 6 | 6910 | 24794 | 21549 | 7240 | 6354 | 4120 | 70966 | 83.58 |
-| effort 0 | 8349 | 27177 | 23145 | 7618 | 7207 | 4520 | 78017 | 0.57 |
-| effort 1 | 8260 | 27038 | 22908 | 7562 | 7065 | 4495 | 77328 | 0.67 |
-| effort 2 | 8108 | 26737 | 22673 | 7514 | 6920 | 4432 | 76383 | 0.73 |
-| effort 3 | 7841 | 26572 | 22605 | 7512 | 6878 | 4398 | 75807 | 1.61 |
-| effort 4 | 7792 | 26410 | 22556 | 7512 | 6844 | 4365 | 75478 | 1.69 |
-| effort 5 | 7728 | 26090 | 22294 | 7504 | 6728 | 4326 | 74670 | 2.72 |
-| effort 6 | 7666 | 25832 | 22249 | 7504 | 6703 | 4299 | 74253 | 4.44 |
-| effort 7 | 6994 | 24908 | 21672 | 7262 | 6373 | 4163 | 71371 | 7.53 |
-| effort 8 | 6924 | 24717 | 21514 | 7236 | 6337 | 4118 | 70847 | 17.86 |
-| effort 9 | 6871 | 24665 | 21497 | 7235 | 6330 | 4105 | 70703 | 42.62 |
+| effort 0 | 7711 | 25789 | 22663 | 7323 | 7005 | 4328 | 74818 | 0.77 |
+| effort 1 | 7616 | 25780 | 22492 | 7272 | 6897 | 4316 | 74374 | 0.93 |
+| effort 2 | 7511 | 25795 | 22346 | 7256 | 6813 | 4324 | 74046 | 1.01 |
+| effort 3 | 7262 | 25742 | 22312 | 7255 | 6778 | 4307 | 73658 | 2.25 |
+| effort 4 | 7240 | 25697 | 22276 | 7254 | 6750 | 4284 | 73501 | 2.45 |
+| effort 5 | 7211 | 25589 | 22065 | 7254 | 6608 | 4262 | 72988 | 3.68 |
+| effort 6 | 7181 | 25472 | 22029 | 7252 | 6588 | 4239 | 72761 | 5.93 |
+| effort 7 | 6964 | 24805 | 21530 | 7237 | 6365 | 4134 | 71035 | 8.59 |
+| effort 8 | 6924 | 24717 | 21514 | 7236 | 6337 | 4118 | 70847 | 18.51 |
+| effort 9 | 6872 | 24665 | 21504 | 7234 | 6330 | 4103 | 70709 | 41.79 |
 
-With one thread, efforts 1, 2, 5 and 7 take 3, 3, 14 and 40 seconds.
+With one thread, efforts 1, 2, 5 and 7 take 4, 4, 19 and 44 seconds.
 
-On the 16-bit photographs libpng gives files 2% smaller than efforts 0 to 6, which
-take less time; from effort 7 on ours are smaller. Its compressor drops short
-matches when the rows are filtered, which suits noisy low bytes.
-
-The presets mostly save time: at effort 5, `Photo` takes a fifth less than
+The presets mostly save time: at effort 5, `Photo` takes a third less than
 `Generic` on this collection with the same size on photographs, `Picture` gives
 the smallest paintings and `Graphics` the smallest graphics. Only three of the
 images have at most 256 colors and come from a palette, so the choices about
@@ -162,9 +158,19 @@ looked for in the whole window, with 2^18 entries: up to 10% less on those
 images, at the same speed. The costs assumed for the first pass of the optimal
 parser now favor short matches too.
 
-On random bytes efforts 0 to 6 give 0.6% more than before, since matches of three
-bytes far away do not pay off there. It is a rare case, and the best compression
-for it is none.
+Efforts 0 to 6 decide on each match only once, and took some that cost more than
+the literals they replaced. That made 16-bit photographs, whose low bytes are
+noise, 2% larger than with libpng. Now the parser estimates the cost of every
+symbol from the tokens it has just chosen, updates it every 1024 tokens, and
+takes a match only if it costs less than its literals. On the real images the
+files are 2 to 4% smaller, and the 16-bit photographs are smaller than with
+libpng at every effort. Compressing takes more time: with one thread, effort 5
+goes from 14 to 19 seconds.
+
+Effort 7 makes a single pass on each block, too few to correct the assumed costs,
+so it starts from the tokens of the lazy parser: 0.5% less in the same time. At
+effort 9 the same start gives slightly larger files, so efforts 8 and 9 keep the
+assumed costs.
 
 ### Imposed color type
 

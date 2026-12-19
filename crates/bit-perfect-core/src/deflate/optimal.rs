@@ -7,8 +7,9 @@
 use crate::primitives::cost;
 
 use super::block::Plan;
-use super::level::Level;
+use super::level::{Level, Parser};
 use super::matcher::TreeMatcher;
+use super::parse;
 use super::split::split;
 use super::symbols::{
     DISTANCE_SYMBOLS, Histogram, LITLEN_SYMBOLS, MAX_MATCH, MIN_MATCH, Token, distance_extra_bits,
@@ -171,7 +172,18 @@ pub fn parse(data: &[u8], start: usize, level: &Level, passes: u32, rounds: u32)
     let segment = &data[start..];
     let mut scratch = Scratch::default();
 
-    let mut tokens = scratch.cheapest(segment, 0, &matches, &Costs::initial(segment));
+    let mut tokens = if passes == 1 {
+        // Too few passes to correct costs that are only supposed: the tokens
+        // of the lazy parser are a better start. With more passes they are
+        // not, because the result stays too close to them.
+        let lazy = Level {
+            parser: Parser::Lazy,
+            ..*level
+        };
+        parse::parse(data, start, &lazy)
+    } else {
+        scratch.cheapest(segment, 0, &matches, &Costs::initial(segment))
+    };
     tokens = {
         let costs = Costs::new(&Histogram::of(&tokens));
         scratch.cheapest(segment, 0, &matches, &costs)

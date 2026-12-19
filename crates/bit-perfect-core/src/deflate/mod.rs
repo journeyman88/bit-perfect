@@ -25,6 +25,7 @@ mod level;
 mod matcher;
 mod optimal;
 mod parse;
+mod running;
 mod segment;
 mod split;
 mod symbols;

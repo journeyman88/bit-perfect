@@ -53,17 +53,17 @@ all, with a 16-thread processor:
 
 | Encoder | Total, MB | Seconds |
 |---|---|---|
-| effort 1 | 77.3 | 0.7 |
-| effort 5 | 74.7 | 2.7 |
-| effort 7 | 71.4 | 7.5 |
-| effort 9 | 70.7 | 42.6 |
+| effort 1 | 74.4 | 0.9 |
+| effort 5 | 73.0 | 3.7 |
+| effort 7 | 71.0 | 8.6 |
+| effort 9 | 70.7 | 41.8 |
 | libpng 1.6.50, level 6 (one thread) | 80.2 | 12.7 |
 | libpng 1.6.50, level 9 (one thread) | 79.2 | 54.5 |
 | `png` 0.18, level 9, adaptive filters (one thread) | 79.2 | 52.3 |
 | oxipng 10.2, level 2 | 71.6 | 20.0 |
 | oxipng 10.2, level 6 | 71.0 | 83.6 |
 
-With one thread, efforts 2 and 5 take 3 and 14 seconds.
+With one thread, efforts 2 and 5 take 4 and 19 seconds.
 
 ## Versions and stable output
 
