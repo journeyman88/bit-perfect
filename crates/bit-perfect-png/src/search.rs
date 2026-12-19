@@ -13,7 +13,7 @@ use crate::analysis::Analysis;
 use crate::chunk::colors_size;
 use crate::color::{PngColor, check_fits};
 use crate::filter::{Filter, Rows};
-use crate::form::{Allowed, Form, direct_rows, exact_forms, indexed_rows, positions};
+use crate::form::{Allowed, Form, direct_rows, exact_forms, indexed_rows};
 use crate::level::Level;
 use crate::metadata;
 
@@ -131,10 +131,9 @@ fn automatic(
     }
     forms.truncate(level.forms);
     let is_indexed = |form: &Form| matches!(form.color, PayloadColor::Indexed { .. });
-    let positions = if forms.iter().any(is_indexed) {
-        positions(image, &analysis, single_thread)
-    } else {
-        Vec::new()
+    let positions = match &analysis.colors {
+        Some(colors) if forms.iter().any(is_indexed) => colors.positions(image, single_thread),
+        _ => Vec::new(),
     };
     forms
         .into_iter()

@@ -4,13 +4,13 @@
 //! The forms that store an image exactly, and the conversion of the pixels.
 
 use bit_perfect_core::primitives::parallel;
-use bit_perfect_core::{ChannelLayout, EncodeError, ImageView, PayloadColor, Samples};
+use bit_perfect_core::primitives::pixels::{Sample, groups, rgba, with_pixels};
+use bit_perfect_core::{EncodeError, ImageView, PayloadColor};
 
 use crate::analysis::Analysis;
 use crate::chunk::colors_size;
 use crate::color::index_bits;
 use crate::filter::Rows;
-use crate::pixel::{Sample, groups, rgba, with_pixels};
 
 /// The color types that the ICC profile of a file allows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,36 +139,6 @@ fn indexed(colors: &[[u8; 4]], order: Order) -> Form {
         },
         indices,
     }
-}
-
-/// The position of the color of every pixel in the set from the analysis.
-pub fn positions(image: ImageView<'_>, analysis: &Analysis, single_thread: bool) -> Vec<u8> {
-    with_pixels!(image, positions_of(analysis, single_thread))
-}
-
-fn positions_of<T: Sample, const C: usize>(
-    pixels: &[[T; C]],
-    analysis: &Analysis,
-    single_thread: bool,
-) -> Vec<u8> {
-    let Some(colors) = &analysis.colors else {
-        return Vec::new();
-    };
-    let parts = parallel::map(&groups(pixels.len(), 1), single_thread, |group| {
-        let mut last: Option<([T; C], u8)> = None;
-        pixels[group.clone()]
-            .iter()
-            .map(|pixel| match last {
-                Some((color, position)) if color == *pixel => position,
-                _ => {
-                    let position = colors.position(rgba(pixel).map(Sample::high));
-                    last = Some((*pixel, position));
-                    position
-                }
-            })
-            .collect::<Vec<u8>>()
-    });
-    parts.concat()
 }
 
 /// The rows of `image` in a form without a palette, which must store it

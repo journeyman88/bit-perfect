@@ -8,13 +8,16 @@ license.workspace = true
 readme = "../../README.md"
 
 [features]
-default = ["png"]
+default = ["png", "webp"]
 # The PNG encoder.
 png = ["dep:bit-perfect-png"]
+# The lossless WebP encoder.
+webp = ["dep:bit-perfect-webp"]
 
 [dependencies]
 bit-perfect-core.workspace = true
 bit-perfect-png = { workspace = true, optional = true }
+bit-perfect-webp = { workspace = true, optional = true }
 
 [lints]
 workspace = true

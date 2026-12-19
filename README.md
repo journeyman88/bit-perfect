@@ -4,7 +4,7 @@ Lossless image encoders in pure Rust whose output is **identical on every
 machine**: same version, same image, same options, same bytes, whatever the
 number of cores, the instruction set or the operating system.
 
-> **Status:** early stage. PNG is available; lossless WebP comes next.
+> **Status:** early stage. PNG and lossless WebP are available.
 > Development is planned with
 > [OpenSpec](https://github.com/Fission-AI/OpenSpec) (see
 > [`openspec/`](openspec/)).
@@ -64,6 +64,30 @@ all, with a 16-thread processor:
 | oxipng 10.2, level 6 | 71.0 | 83.6 |
 
 With one thread, efforts 2 and 5 take 4 and 26 seconds.
+
+## WebP
+
+Only lossless WebP, whose files are usually smaller than PNG. The format stores 8
+bits per sample: an image with 16 is accepted if nothing is lost, and is an error
+otherwise. The largest size is 16384×16384. A palette can be imposed.
+
+ICC profiles, EXIF and XMP are supported. Animations are not, and neither are modes
+that change the pixels to save space.
+
+Sizes and times on the same images, without the four that need 16 bits:
+
+| Encoder | Total, MB | Seconds |
+|---|---|---|
+| effort 1 | 54.2 | 3.2 |
+| effort 3 | 50.6 | 11.4 |
+| effort 5 | 48.3 | 25.6 |
+| effort 7 | 47.9 | 46.9 |
+| effort 9 | 47.6 | 132.2 |
+| libwebp 1.6, lossless level 6 (one thread) | 50.0 | 18.7 |
+| libwebp 1.6, lossless level 9 (one thread) | 48.9 | 372.7 |
+| our PNG encoder, effort 9 | 63.5 | 61.8 |
+
+With one thread, efforts 2 and 5 take 8 and 99 seconds.
 
 ## Versions and stable output
 

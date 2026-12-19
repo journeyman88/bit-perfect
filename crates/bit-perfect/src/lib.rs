@@ -29,6 +29,7 @@
 //! | Feature | Encoder | Enabled by default |
 //! |---|---|---|
 //! | `png` | `png::PngEncoder` | yes |
+//! | `webp` | `webp::WebpEncoder` | yes |
 #![cfg_attr(
     feature = "png",
     doc = r#"
@@ -49,6 +50,26 @@ let file = PngEncoder::new().encode(image, &Metadata::default(), &options)?;
 ```
 "#
 )]
+#![cfg_attr(
+    feature = "webp",
+    doc = r#"
+A lossless WebP file, with the settings for photographs:
+
+```
+use bit_perfect::webp::WebpEncoder;
+use bit_perfect::{
+    ChannelLayout, EncodeOptions, ImageEncoder, ImageView, Metadata, Preset, Samples,
+};
+
+let rgb = [255, 0, 0, 0, 255, 0];
+let image = ImageView::new(2, 1, ChannelLayout::Rgb, Samples::U8(&rgb))?;
+let options = EncodeOptions::default().with_preset(Preset::Photo);
+let file = WebpEncoder::new().encode(image, &Metadata::default(), &options)?;
+# assert!(file.starts_with(b"RIFF"));
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+"#
+)]
 
 pub use bit_perfect_core::{
     ChannelLayout, Effort, EncodeError, EncodeOptions, EncodedPayload, FormatInfo, ImageEncoder,
@@ -58,3 +79,5 @@ pub use bit_perfect_core::{
 
 #[cfg(feature = "png")]
 pub use bit_perfect_png as png;
+#[cfg(feature = "webp")]
+pub use bit_perfect_webp as webp;

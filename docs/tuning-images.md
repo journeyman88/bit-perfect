@@ -5,7 +5,8 @@ these images, besides the generated ones of `bit-perfect-conformance`. They are
 not in the repository: no test depends on them, and not all of them may be
 redistributed. To repeat the measurements, download them to `test-imgs/`, which
 Git ignores, with these names: the part before the first `-` is the kind that
-`compare_png` adds up.
+`compare_png` and `compare_webp` add up. WebP cannot store the 16-bit photographs, so
+`compare_webp` leaves them out.
 
 | Kind | Images | Megapixels |
 |---|---|---|

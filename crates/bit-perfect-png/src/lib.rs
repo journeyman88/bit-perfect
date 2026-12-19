@@ -18,7 +18,6 @@ mod filter;
 mod form;
 mod level;
 mod metadata;
-mod pixel;
 mod search;
 mod settings;
 

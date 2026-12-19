@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The bit-perfect Authors
 
-use bit_perfect_core::{ChannelLayout, EncodeError, ImageView, Palette, PayloadColor, Samples};
-
-use crate::pixel::{Sample, rgba, with_pixels};
+use bit_perfect_core::primitives::pixels::{Sample, rgba, with_pixels};
+use bit_perfect_core::{EncodeError, ImageView, Palette, PayloadColor};
 
 /// The form in which the pixels are stored: the color type and the bit depth.
 ///

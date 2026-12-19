@@ -58,6 +58,7 @@ impl Sample for u16 {
 
 /// The red, green, blue and alpha of a pixel with any number of channels.
 #[inline]
+#[must_use]
 pub fn rgba<T: Sample, const C: usize>(pixel: &[T; C]) -> [T; 4] {
     match C {
         1 => [pixel[0], pixel[0], pixel[0], T::MAX],
@@ -69,24 +70,27 @@ pub fn rgba<T: Sample, const C: usize>(pixel: &[T; C]) -> [T; 4] {
 
 /// Calls a function that is generic over the sample and the number of
 /// channels with the pixels of an image, followed by other arguments.
+#[macro_export]
+#[doc(hidden)]
 macro_rules! with_pixels {
     ($image:expr, $function:ident($($argument:expr),*)) => {
         match ($image.samples(), $image.layout()) {
-            (Samples::U8(s), ChannelLayout::Gray) => $function(s.as_chunks::<1>().0, $($argument),*),
-            (Samples::U8(s), ChannelLayout::GrayAlpha) => $function(s.as_chunks::<2>().0, $($argument),*),
-            (Samples::U8(s), ChannelLayout::Rgb) => $function(s.as_chunks::<3>().0, $($argument),*),
-            (Samples::U8(s), ChannelLayout::Rgba) => $function(s.as_chunks::<4>().0, $($argument),*),
-            (Samples::U16(s), ChannelLayout::Gray) => $function(s.as_chunks::<1>().0, $($argument),*),
-            (Samples::U16(s), ChannelLayout::GrayAlpha) => $function(s.as_chunks::<2>().0, $($argument),*),
-            (Samples::U16(s), ChannelLayout::Rgb) => $function(s.as_chunks::<3>().0, $($argument),*),
-            (Samples::U16(s), ChannelLayout::Rgba) => $function(s.as_chunks::<4>().0, $($argument),*),
+            ($crate::Samples::U8(s), $crate::ChannelLayout::Gray) => $function(s.as_chunks::<1>().0, $($argument),*),
+            ($crate::Samples::U8(s), $crate::ChannelLayout::GrayAlpha) => $function(s.as_chunks::<2>().0, $($argument),*),
+            ($crate::Samples::U8(s), $crate::ChannelLayout::Rgb) => $function(s.as_chunks::<3>().0, $($argument),*),
+            ($crate::Samples::U8(s), $crate::ChannelLayout::Rgba) => $function(s.as_chunks::<4>().0, $($argument),*),
+            ($crate::Samples::U16(s), $crate::ChannelLayout::Gray) => $function(s.as_chunks::<1>().0, $($argument),*),
+            ($crate::Samples::U16(s), $crate::ChannelLayout::GrayAlpha) => $function(s.as_chunks::<2>().0, $($argument),*),
+            ($crate::Samples::U16(s), $crate::ChannelLayout::Rgb) => $function(s.as_chunks::<3>().0, $($argument),*),
+            ($crate::Samples::U16(s), $crate::ChannelLayout::Rgba) => $function(s.as_chunks::<4>().0, $($argument),*),
         }
     };
 }
-pub(crate) use with_pixels;
+pub use with_pixels;
 
 /// Divides `count` items of `size` bytes into ranges of about 256 KiB, to
 /// work on in parallel.
+#[must_use]
 pub fn groups(count: usize, size: usize) -> Vec<Range<usize>> {
     let step = ((256 << 10_u32) / size.max(1)).max(1);
     (0..count)

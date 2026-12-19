@@ -7,10 +7,12 @@ from the previous release, or "none".
 
 ### Output changes
 
-PNG: first version.
+PNG and WebP: first version.
 
 ### Added
 
+- The lossless WebP encoder, `bit_perfect::webp::WebpEncoder`, behind the feature
+  `webp`, which is enabled by default.
 - The PNG encoder, `bit_perfect::png::PngEncoder`, behind the feature `png`,
   which is enabled by default.
 - The common interface: `ImageEncoder`, source images, options, palettes,

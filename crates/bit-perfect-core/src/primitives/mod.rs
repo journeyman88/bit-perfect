@@ -7,6 +7,9 @@
 //! rely on them because the crates require each other at the same version.
 
 pub mod bits;
+pub mod colors;
 pub mod cost;
 pub mod huffman;
+pub mod metadata;
 pub mod parallel;
+pub mod pixels;

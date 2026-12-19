@@ -3,10 +3,10 @@
 
 //! What the pixels of an image have in common.
 
+use bit_perfect_core::ImageView;
+use bit_perfect_core::primitives::colors::ColorSet;
 use bit_perfect_core::primitives::parallel;
-use bit_perfect_core::{ChannelLayout, ImageView, Samples};
-
-use crate::pixel::{Sample, groups, rgba, with_pixels};
+use bit_perfect_core::primitives::pixels::{Sample, groups, rgba, with_pixels};
 
 /// What decides which forms store an image exactly.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,11 +127,7 @@ fn analyze_part<T: Sample, const C: usize>(pixels: &[[T; C]]) -> Partial<T> {
 /// one of their first appearance.
 fn merge<T: Sample>(first: Partial<T>, second: Partial<T>) -> Partial<T> {
     let colors = match (first.colors, second.colors) {
-        (Some(mut colors), Some(others)) => others
-            .colors
-            .iter()
-            .all(|&color| colors.insert(color).is_some())
-            .then_some(colors),
+        (Some(mut colors), Some(others)) => colors.extend(&others).then_some(colors),
         _ => None,
     };
     Partial {
@@ -169,60 +165,4 @@ const fn gray_bits() -> [u8; 256] {
         level += 1;
     }
     table
-}
-
-const SLOT_BITS: u32 = 10;
-const EMPTY: u16 = u16::MAX;
-
-/// At most 256 colors, in the order they were added.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ColorSet {
-    colors: Vec<[u8; 4]>,
-    /// For each hash, the position of a color. A color whose slot is taken is
-    /// in the next free one.
-    slots: Vec<u16>,
-}
-
-impl ColorSet {
-    fn new() -> Self {
-        Self {
-            colors: Vec::new(),
-            slots: vec![EMPTY; 1 << SLOT_BITS],
-        }
-    }
-
-    pub fn colors(&self) -> &[[u8; 4]] {
-        &self.colors
-    }
-
-    /// The slot that has `color`, or the free one where it would go. There
-    /// are always free slots, because they are four times the colors.
-    fn slot(&self, color: [u8; 4]) -> usize {
-        let hash = u32::from_le_bytes(color).wrapping_mul(0x9e37_79b1);
-        let mut slot = (hash >> (u32::BITS - SLOT_BITS)) as usize;
-        loop {
-            match self.slots[slot] {
-                EMPTY => return slot,
-                position if self.colors[usize::from(position)] == color => return slot,
-                _ => slot = (slot + 1) % self.slots.len(),
-            }
-        }
-    }
-
-    /// The position of `color`, which is added if it is new. Nothing if the
-    /// set is full.
-    fn insert(&mut self, color: [u8; 4]) -> Option<u16> {
-        let slot = self.slot(color);
-        if self.slots[slot] == EMPTY {
-            let position = u16::try_from(self.colors.len()).ok().filter(|&p| p < 256)?;
-            self.colors.push(color);
-            self.slots[slot] = position;
-        }
-        Some(self.slots[slot])
-    }
-
-    /// The position of a color of the set.
-    pub fn position(&self, color: [u8; 4]) -> u8 {
-        u8::try_from(self.slots[self.slot(color)]).expect("the color is in the set")
-    }
 }

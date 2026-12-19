@@ -5,7 +5,7 @@
 
 use bit_perfect_core::primitives::{cost, parallel};
 
-use crate::pixel::groups;
+use bit_perfect_core::primitives::pixels::groups;
 
 /// The filter of a row. The numbers are those of the format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

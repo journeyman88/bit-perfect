@@ -4,56 +4,24 @@
 //! The checks on metadata, and its chunks.
 
 use bit_perfect_core::deflate::{DeflateOptions, zlib};
-use bit_perfect_core::{EncodeError, Metadata, MetadataKind, PayloadColor};
+use bit_perfect_core::primitives::metadata::{ProfileSpace, check_exif_and_xmp, profile_space};
+use bit_perfect_core::{EncodeError, Metadata, PayloadColor};
+
+pub use bit_perfect_core::primitives::metadata::profile_error;
 
 use crate::form::Allowed;
-
-/// Header and number of tags.
-const MIN_PROFILE_LENGTH: usize = 132;
-
-fn error(kind: MetadataKind, reason: &'static str) -> EncodeError {
-    EncodeError::UnsupportedMetadata { kind, reason }
-}
-
-pub fn profile_error(reason: &'static str) -> EncodeError {
-    error(MetadataKind::IccProfile, reason)
-}
 
 /// Checks everything that does not depend on the pixels, and returns the color
 /// types that the file may use.
 pub fn check(metadata: &Metadata<'_>) -> Result<Allowed, EncodeError> {
-    if let Some(exif) = metadata.exif
-        && !exif.starts_with(b"II*\0")
-        && !exif.starts_with(b"MM\0*")
-    {
-        let reason = "it does not start with a TIFF header";
-        return Err(error(MetadataKind::Exif, reason));
-    }
-    if let Some(xmp) = metadata.xmp {
-        if std::str::from_utf8(xmp).is_err() {
-            return Err(error(MetadataKind::Xmp, "it is not UTF-8 text"));
-        }
-        if xmp.contains(&0) {
-            return Err(error(MetadataKind::Xmp, "it contains a null character"));
-        }
-    }
-    metadata.icc_profile.map_or(Ok(Allowed::Any), check_profile)
-}
-
-fn check_profile(profile: &[u8]) -> Result<Allowed, EncodeError> {
-    let declared = profile
-        .first_chunk()
-        .map_or(0, |length| u32::from_be_bytes(*length));
-    if profile.len() < MIN_PROFILE_LENGTH
-        || profile.len() as u64 != u64::from(declared)
-        || &profile[36..40] != b"acsp"
-    {
-        return Err(profile_error("it is not a valid profile"));
-    }
-    match &profile[16..20] {
-        b"RGB " => Ok(Allowed::Color),
-        b"GRAY" => Ok(Allowed::Gray),
-        _ => Err(profile_error("PNG allows only RGB and gray profiles")),
+    check_exif_and_xmp(metadata)?;
+    let Some(profile) = metadata.icc_profile else {
+        return Ok(Allowed::Any);
+    };
+    match profile_space(profile)? {
+        ProfileSpace::Rgb => Ok(Allowed::Color),
+        ProfileSpace::Gray => Ok(Allowed::Gray),
+        ProfileSpace::Other => Err(profile_error("PNG allows only RGB and gray profiles")),
     }
 }
 
