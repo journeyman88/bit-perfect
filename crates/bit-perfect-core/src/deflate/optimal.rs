@@ -172,7 +172,7 @@ pub fn parse(data: &[u8], start: usize, level: &Level, passes: u32, rounds: u32)
     let segment = &data[start..];
     let mut scratch = Scratch::default();
 
-    let mut tokens = if passes == 1 {
+    let mut tokens = if passes <= 1 {
         // Too few passes to correct costs that are only supposed: the tokens
         // of the lazy parser are a better start. With more passes they are
         // not, because the result stays too close to them.

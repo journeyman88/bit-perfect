@@ -98,8 +98,8 @@ The filters of the other forms, for each effort and preset:
 | 1 | entropy | entropy | entropy | entropy |
 | 2 | pairs | pairs | pairs | none, pairs |
 | 3-4 | none, pairs | pairs | pairs | none, pairs |
-| 5 | none, rep. 3 | rep. 3 | rep. 4 | none, rep. 4 |
-| 6-8 | none, rep. 3, rep. 4 | rep. 3, rep. 4 | rep. 3, rep. 4 | none, rep. 3, rep. 4 |
+| 5-6 | none, rep. 3 | rep. 3 | rep. 4 | none, rep. 4 |
+| 7-8 | none, rep. 3, rep. 4 | rep. 3, rep. 4 | rep. 3, rep. 4 | none, rep. 3, rep. 4 |
 | 9 | all | all but none | all but none | all |
 
 For palettes and for less than 8 bits per sample:
@@ -135,15 +135,15 @@ adaptive filters, use one thread.
 | effort 2 | 7511 | 25795 | 22346 | 7256 | 6813 | 4324 | 74046 | 1.01 |
 | effort 3 | 7262 | 25742 | 22312 | 7255 | 6778 | 4307 | 73658 | 2.25 |
 | effort 4 | 7240 | 25697 | 22276 | 7254 | 6750 | 4284 | 73501 | 2.45 |
-| effort 5 | 7211 | 25589 | 22065 | 7254 | 6608 | 4262 | 72988 | 3.68 |
-| effort 6 | 7181 | 25472 | 22029 | 7252 | 6588 | 4239 | 72761 | 5.93 |
+| effort 5 | 7048 | 25056 | 21638 | 7240 | 6434 | 4184 | 71600 | 4.77 |
+| effort 6 | 6984 | 24873 | 21539 | 7240 | 6368 | 4142 | 71145 | 6.09 |
 | effort 7 | 6964 | 24805 | 21530 | 7237 | 6365 | 4134 | 71035 | 8.59 |
 | effort 8 | 6924 | 24717 | 21514 | 7236 | 6337 | 4118 | 70847 | 18.51 |
 | effort 9 | 6872 | 24665 | 21504 | 7234 | 6330 | 4103 | 70709 | 41.79 |
 
-With one thread, efforts 1, 2, 5 and 7 take 4, 4, 19 and 44 seconds.
+With one thread, efforts 1, 2, 5, 6 and 7 take 4, 4, 26, 33 and 44 seconds.
 
-The presets mostly save time: at effort 5, `Photo` takes a third less than
+The presets mostly save time: at effort 5, `Photo` takes a fifth less than
 `Generic` on this collection with the same size on photographs, `Picture` gives
 the smallest paintings and `Graphics` the smallest graphics. Only three of the
 images have at most 256 colors and come from a palette, so the choices about
@@ -158,19 +158,33 @@ looked for in the whole window, with 2^18 entries: up to 10% less on those
 images, at the same speed. The costs assumed for the first pass of the optimal
 parser now favor short matches too.
 
-Efforts 0 to 6 decide on each match only once, and took some that cost more than
-the literals they replaced. That made 16-bit photographs, whose low bytes are
-noise, 2% larger than with libpng. Now the parser estimates the cost of every
-symbol from the tokens it has just chosen, updates it every 1024 tokens, and
-takes a match only if it costs less than its literals. On the real images the
-files are 2 to 4% smaller, and the 16-bit photographs are smaller than with
-libpng at every effort. Compressing takes more time: with one thread, effort 5
-goes from 14 to 19 seconds.
+The greedy and lazy parsers decide on each match only once, and took some that
+cost more than the literals they replaced. That made 16-bit photographs, whose
+low bytes are noise, 2% larger than with libpng. Now the parser estimates the
+cost of every symbol from the tokens it has just chosen, updates it every 1024
+tokens, and takes a match only if it costs less than its literals. On the real
+images the files are 2 to 4% smaller, and the 16-bit photographs are smaller
+than with libpng at every effort. DEFLATE is 15 to 20% slower at the efforts
+that use these parsers.
 
-Effort 7 makes a single pass on each block, too few to correct the assumed costs,
-so it starts from the tokens of the lazy parser: 0.5% less in the same time. At
-effort 9 the same start gives slightly larger files, so efforts 8 and 9 keep the
-assumed costs.
+The optimal parser used to start at effort 7, which left a gap of 2.4% between
+efforts 6 and 7. Now efforts 5 and 6 use it too, with fewer candidates; effort 5
+makes only one pass, on the whole segment. With one thread, on the real images:
+
+| | Before: thousands of bytes | seconds | Now: thousands of bytes | seconds |
+|---|---|---|---|---|
+| effort 5 | 72988 | 18.4 | 71600 | 25.7 |
+| effort 6 | 72761 | 31.2 | 71145 | 33.1 |
+
+Effort 6 no longer tries a second variant of "repetitions": with this parser it
+gained less than 0.1%, for a quarter more time. DEFLATE alone slows down much
+more, from 87 to 18 MB/s at effort 5 on the benchmark data; in a PNG the time
+spent on filters hides most of it.
+
+Efforts 5 to 7 make at most one pass on each block, too few to correct the
+assumed costs, so they start from the tokens of the lazy parser: at effort 7,
+0.5% less in the same time. At effort 9 the same start gives slightly larger
+files, so efforts 8 and 9 keep the assumed costs.
 
 ### Imposed color type
 

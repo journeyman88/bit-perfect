@@ -190,7 +190,13 @@ mod tests {
                     // the history of the next segment.
                     let segments = length.div_ceil(level.segment);
                     let positions = length + (segments - 1) * WINDOW;
-                    let limit = positions as u64 * u64::from(level.depth);
+                    // The optimal parser may start from the lazy one, which
+                    // searches too.
+                    let searches = match level.parser {
+                        Parser::Optimal { passes: 0 | 1, .. } => 2,
+                        _ => 1,
+                    };
+                    let limit = positions as u64 * searches * u64::from(level.depth);
                     assert!(steps > 0, "{name} at effort {effort}: no search");
                     assert!(
                         steps <= limit,

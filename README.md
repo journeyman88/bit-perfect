@@ -54,7 +54,7 @@ all, with a 16-thread processor:
 | Encoder | Total, MB | Seconds |
 |---|---|---|
 | effort 1 | 74.4 | 0.9 |
-| effort 5 | 73.0 | 3.7 |
+| effort 5 | 71.6 | 4.8 |
 | effort 7 | 71.0 | 8.6 |
 | effort 9 | 70.7 | 41.8 |
 | libpng 1.6.50, level 6 (one thread) | 80.2 | 12.7 |
@@ -63,7 +63,7 @@ all, with a 16-thread processor:
 | oxipng 10.2, level 2 | 71.6 | 20.0 |
 | oxipng 10.2, level 6 | 71.0 | 83.6 |
 
-With one thread, efforts 2 and 5 take 4 and 19 seconds.
+With one thread, efforts 2 and 5 take 4 and 26 seconds.
 
 ## Versions and stable output
 
