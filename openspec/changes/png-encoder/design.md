@@ -65,9 +65,9 @@ can stop at the last of them. Within the two groups, the orders tried are first
 appearance, which suits flat graphics, and brightness, which makes neighboring
 indices similar and filters useful. A requested palette keeps its order.
 
-A transparent gray level is never used below 8 bits. It is valid, and libpng and
-the `png` crate read it, but Pillow and LodePNG show the pixels as opaque. A
-palette with the same bits costs a few dozen bytes more and works everywhere.
+A transparent gray level is used below 8 bits too. Pillow and LodePNG show those
+pixels as opaque, but the form is valid, and libpng, the reference, and the `png`
+crate read it. Whoever writes for limited readers can impose a color type.
 
 ### Filters
 
@@ -229,7 +229,8 @@ short, and no dependency is needed.
 
 ### Verification
 
-- The conformance kit, with libpng, `png` and `lodepng` as independent decoders.
+- The conformance kit, with libpng and `png` as independent decoders. LodePNG is
+  not used, because of the transparent gray levels.
   A warning of libpng counts as an error.
 - For each reduction, an image that allows it and one that misses it by a single
   pixel.

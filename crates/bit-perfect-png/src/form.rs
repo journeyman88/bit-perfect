@@ -99,10 +99,7 @@ fn direct(analysis: &Analysis, allowed: Allowed) -> Option<Form> {
     }
     let depth = if analysis.wide {
         16
-    } else if gray && analysis.opaque {
-        // Not with a transparent level: common decoders, such as Pillow and
-        // LodePNG, ignore it below 8 bits. A palette with the same bits does
-        // not have this problem.
+    } else if gray && (analysis.opaque || analysis.key.is_some()) {
         analysis.gray_bits
     } else {
         8

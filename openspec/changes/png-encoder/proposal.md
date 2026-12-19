@@ -44,6 +44,5 @@ and `conformance-kit` as they are.
   imposed color type cannot store; DEFLATE finds more matches of three bytes, so
   its output and its golden hashes change.
 - Runtime dependencies: none besides `bit-perfect-core`.
-- New dev-dependencies, to check files and compare sizes: `png`, `lodepng` and
-  `oxipng`; libpng, the reference implementation, in the conformance crate, which
+- New dev-dependencies, to check files and compare sizes: `png` and `oxipng`; libpng, the reference implementation, in the conformance crate, which
   builds it from its own sources.

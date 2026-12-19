@@ -19,7 +19,6 @@ fn png_conforms() {
         decoders: &[
             ("libpng", &libpng::decode),
             ("png", &common::decode_with_png),
-            ("lodepng", &common::decode_with_lodepng),
         ],
         extract_payload: &common::payload,
         wrap_payload: &|payload| Ok(common::wrap(payload)),

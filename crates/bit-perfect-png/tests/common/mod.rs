@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 The bit-perfect Authors
 
-//! Three decoders, and a reader of chunks that checks their checksums.
+//! Two decoders, and a reader of chunks that checks their checksums.
 
 #![allow(dead_code, clippy::default_numeric_fallback)]
 
@@ -184,30 +184,10 @@ pub fn decode_with_png(file: &[u8]) -> Result<Image, String> {
     Ok(image)
 }
 
-pub fn decode_with_lodepng(file: &[u8]) -> Result<Image, String> {
-    let decoded = lodepng::decode_memory(file, lodepng::ColorType::RGBA, 16);
-    let lodepng::Image::RGBA16(bitmap) = decoded.map_err(|e| e.to_string())? else {
-        return Err("not the form requested".into());
-    };
-    // The samples have the byte order of the file, whatever the machine.
-    let samples = bitmap
-        .buffer
-        .iter()
-        .flat_map(|p| [p.r, p.g, p.b, p.a].map(u16::from_be))
-        .collect();
-    Ok(Image {
-        width: u32::try_from(bitmap.width).map_err(|e| e.to_string())?,
-        height: u32::try_from(bitmap.height).map_err(|e| e.to_string())?,
-        layout: ChannelLayout::Rgba,
-        samples: SampleBuf::U16(samples),
-    })
-}
-
 pub fn assert_decodes_to(file: &[u8], image: &Image) {
     for (name, decoded) in [
         ("libpng", libpng::decode(file)),
         ("png", decode_with_png(file)),
-        ("lodepng", decode_with_lodepng(file)),
     ] {
         let decoded = decoded.unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!(

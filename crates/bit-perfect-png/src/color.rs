@@ -14,6 +14,11 @@ use crate::pixel::{Sample, rgba, with_pixels};
 #[non_exhaustive]
 pub enum PngColor {
     /// The form that gives the smallest file, among those tried.
+    ///
+    /// It can be any that the PNG specification allows. Some decoders do not
+    /// support them all: in gray images with less than 8 bits, Pillow and
+    /// LodePNG show the transparent pixels as opaque. Another choice, such as
+    /// [`GrayAlpha8`](Self::GrayAlpha8), avoids the problem.
     #[default]
     Auto,
     /// Indices into this palette, with the fewest bits that can index it

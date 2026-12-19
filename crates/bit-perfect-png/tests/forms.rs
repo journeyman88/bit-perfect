@@ -147,16 +147,17 @@ fn one_transparent_gray_level() {
     };
     let transparent = Some(0);
     assert_eq!(form(&image(8)), (PayloadColor::Gray { transparent }, 8));
-    // Below 8 bits some decoders ignore the transparent level.
     for bits in [1, 2, 4] {
+        // The last level is transparent, to see it in the units of the depth.
+        let last = (1 << bits) - 1;
         let image = rgba(128, 128, |x, y| {
             let level = noise(x, y) >> (32 - bits);
-            let v = byte(level * (255 / ((1 << bits) - 1)));
-            [v, v, v, if level == 0 { 0 } else { 255 }]
+            let v = byte(level * (255 / last));
+            [v, v, v, if level == last { 0 } else { 255 }]
         });
-        let (color, depth) = form(&image);
-        assert!(matches!(color, PayloadColor::Indexed { .. }), "{color:?}");
-        assert_eq!(depth, byte(bits));
+        let transparent = Some(byte(last).into());
+        let expected = (PayloadColor::Gray { transparent }, byte(bits));
+        assert_eq!(form(&image), expected);
     }
 
     let mut image = image(8);
@@ -165,10 +166,10 @@ fn one_transparent_gray_level() {
     assert!(!matches!(color, PayloadColor::Gray { .. }), "{color:?}");
 }
 
-/// The form that the encoder avoids is valid: libpng and the `png` crate show
-/// the transparent pixels. LodePNG does not, which is why it is avoided.
+/// Every transparent level, in files written without the encoder. Not all
+/// decoders support them, but libpng, the reference, and the `png` crate do.
 #[test]
-fn libpng_reads_a_transparent_level_in_few_bits() {
+fn a_transparent_level_in_few_bits_is_valid() {
     for bits in [1_u8, 2, 4] {
         let count = 1 << bits;
         for key in 0..count {
