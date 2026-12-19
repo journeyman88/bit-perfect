@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+
+# The published crates are released together. They require each other at
+# exactly the same version, because any of them can change the output.
+[workspace.dependencies]
+bit-perfect-core = { path = "crates/bit-perfect-core", version = "=0.1.0" }
+
+# Tests include full compressions at every effort: without optimization they
+# take minutes. Overflow checks and debug assertions stay enabled.
+[profile.dev]
+opt-level = 1
+
+# For the published crates only: what can make the output depend on the
+# machine. The types and methods that are disallowed are in clippy.toml.
+[workspace.lints.clippy]
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_sign_loss = "deny"
+default_numeric_fallback = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+float_arithmetic = "deny"
+host_endian_bytes = "deny"

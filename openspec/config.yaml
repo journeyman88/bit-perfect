@@ -1,0 +1,50 @@
+schema: spec-driven
+
+context: |
+  Project: bit-perfect, a FOSS Rust library of lossless-only image encoders
+  behind one common interface. This context holds the rules that apply when
+  changing it; what it does is in the specs.
+
+  Priorities, in order: bit-exact output, compression, speed.
+
+  Principles:
+  - Bit-exact: same version, image, metadata and bitstream-affecting options
+    give the same bytes, whatever the cores, instruction set, operating
+    system, architecture or build profile.
+  - Integers only: no floating point in library code.
+  - Fixed-width integers (`u32`, `i64`...) for anything that can affect the
+    output; `usize` only for indices and lengths in memory; never `isize`.
+  - `single_thread` never changes the output.
+  - Lossless or an error, never an approximation.
+  - Encoders are written from scratch in pure Rust. Established libraries,
+    C included, may be dev-dependencies, to verify the output.
+  - Encoding only: decoding is out of scope.
+
+  Vocabulary:
+  - bitstream: the bytes an encoder returns, in general;
+  - payload: the compressed image content without its container;
+  - container: the file structure around the payload.
+
+  Structure: a Cargo workspace. `bit-perfect-core` holds the common trait and
+  types and the primitives that are not tied to one image format (DEFLATE
+  included); one crate per codec;
+  `bit-perfect` is the facade, with one feature per format. Crates are
+  released together with the same version and depend on each other with `=`.
+
+  Formats: PNG and WebP (VP8L) first. The first user is pixel-perfect.
+
+  Process: a change to behavior starts as an OpenSpec change. Git commits are
+  made only by the human maintainer.
+
+rules:
+  proposal:
+    - Write in English.
+  specs:
+    - Write in English.
+  design:
+    - Write in English.
+    - Justify any runtime dependency; it must be pure Rust.
+  tasks:
+    - Write in English.
+    - Every behavior task has a matching test task.
+    - Never include git commits.

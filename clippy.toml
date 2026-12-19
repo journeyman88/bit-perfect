@@ -1,0 +1,14 @@
+# Read for the whole workspace; enforced in the published crates.
+
+disallowed-types = [
+    { path = "f32", reason = "library code is integer-only" },
+    { path = "f64", reason = "library code is integer-only" },
+    { path = "isize", reason = "its width depends on the platform" },
+    { path = "std::collections::HashMap", reason = "its iteration order is random" },
+    { path = "std::collections::HashSet", reason = "its iteration order is random" },
+    { path = "std::time::Instant", reason = "time must not affect the output" },
+    { path = "std::time::SystemTime", reason = "time must not affect the output" },
+]
+disallowed-methods = [
+    { path = "std::thread::available_parallelism", reason = "the number of cores must not affect the output" },
+]

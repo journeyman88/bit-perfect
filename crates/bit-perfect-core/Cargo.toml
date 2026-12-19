@@ -1,0 +1,18 @@
+[package]
+name = "bit-perfect-core"
+description = "Common types and shared primitives of the bit-perfect image encoders"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+rayon = "1.12"
+
+[dev-dependencies]
+bit-perfect-conformance = { path = "../bit-perfect-conformance" }
+flate2 = { version = "1.1", default-features = false, features = ["zlib"] }
+libdeflater = "1.25"
+
+[lints]
+workspace = true

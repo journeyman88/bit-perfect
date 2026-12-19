@@ -1,0 +1,76 @@
+# Contributing
+
+## How changes are made
+
+A change to behavior starts as an OpenSpec proposal, not as a code patch. Each
+change in [`openspec/changes/`](openspec/changes/) has a proposal, a design,
+delta specs and tasks. Once implemented it is archived, and its deltas are
+merged into [`openspec/specs/`](openspec/specs/), the source of truth for what
+the library does.
+
+Specs, documentation and code comments are in English.
+
+## Layout
+
+- `crates/bit-perfect/`: the crate users depend on.
+- `crates/bit-perfect-core/`: common types, and the internal primitives that are
+  not tied to one image format, such as Huffman codes and DEFLATE.
+- `crates/bit-perfect-conformance/`: checks and test tools, never published.
+
+## Keeping the output identical everywhere
+
+Clippy and the tests reject floating point, `isize`, narrowing `as` casts,
+integer literals of implicit type, native byte order, hash maps, clocks and the
+number of cores. Some mistakes have no automatic check, so look for them in
+review:
+
+- **Arithmetic in `usize`.** Its width depends on the platform. Compute in `u32`
+  or `u64`, and convert to `usize` only to index.
+- **Unstable sorts.** The order of elements that compare equal may change with
+  the Rust version. Use a stable sort, or a key that makes every element
+  distinct.
+- **Overflow.** Plain operators panic in debug builds and wrap in release
+  builds. Where overflow is possible, use `wrapping_*`, `checked_*` or
+  `saturating_*`.
+- **Ties.** Among candidates of equal cost, the one with the lowest index wins,
+  whichever finishes first.
+
+The floating-point check covers everything in `src/`. Tests that need floating
+point go in `tests/`, with an `#![allow(...)]` for the lints.
+
+## Testing an encoder
+
+Every encoder runs the kit of `bit-perfect-conformance` (`kit::assert_conforms`)
+in its tests. It checks that the output is lossless, does not depend on threads
+and matches the golden hashes.
+
+When an output change is intended, rewrite the hashes and record the change in
+the changelog:
+
+```sh
+UPDATE_GOLDEN=1 cargo test --workspace
+```
+
+To see how a change affects the size and speed of DEFLATE, compared with zlib
+and libdeflate:
+
+```sh
+cargo run --release -p bit-perfect-core --example compare_deflate
+```
+
+## Checks
+
+The tests need a C compiler, for the libraries they compare with. The published
+crates do not.
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo test --workspace --release --locked
+cargo test -p bit-perfect-conformance --test lints --locked -- --ignored
+```
+
+[`.github/workflows/checks.yml`](.github/workflows/checks.yml) also runs the
+tests with the minimum Rust version, on macOS and Windows, and on a 32-bit and a
+big-endian target.
