@@ -87,7 +87,7 @@ pub fn palette(file: &[u8]) -> Result<Vec<[u8; 4]>, String> {
     let find = |name: &str| chunks.iter().find(|c| c.name == name);
     let rgb = &find("PLTE").ok_or("no palette")?.data;
     let alpha = find("tRNS").map_or(&[][..], |c| &c.data);
-    let colors = rgb.chunks_exact(3).enumerate();
+    let colors = rgb.as_chunks::<3>().0.iter().enumerate();
     Ok(colors
         .map(|(i, c)| [c[0], c[1], c[2], alpha.get(i).copied().unwrap_or(255)])
         .collect())
@@ -158,8 +158,8 @@ pub fn next_frame(reader: &mut png::Reader<Cursor<&[u8]>>) -> Result<Image, Stri
     let info = reader.next_frame(&mut data).map_err(|e| e.to_string())?;
     data.truncate(info.buffer_size());
     let samples = if info.bit_depth == png::BitDepth::Sixteen {
-        let pairs = data.chunks_exact(2);
-        SampleBuf::U16(pairs.map(|p| u16::from_be_bytes([p[0], p[1]])).collect())
+        let pairs = data.as_chunks().0.iter();
+        SampleBuf::U16(pairs.map(|&p| u16::from_be_bytes(p)).collect())
     } else {
         SampleBuf::U8(data)
     };

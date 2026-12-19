@@ -79,8 +79,8 @@ pub fn decode(file: &[u8]) -> Result<Image, String> {
         return Err("there is data after the image".into());
     }
     let samples = if state.bit_depth == 16 {
-        let pairs = data.chunks_exact(2);
-        SampleBuf::U16(pairs.map(|p| u16::from_be_bytes([p[0], p[1]])).collect())
+        let pairs = data.as_chunks().0.iter();
+        SampleBuf::U16(pairs.map(|&p| u16::from_be_bytes(p)).collect())
     } else {
         SampleBuf::U8(data)
     };
