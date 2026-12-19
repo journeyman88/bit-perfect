@@ -41,9 +41,8 @@ fn stored(position: usize) -> u32 {
 fn common_length(data: &[u8], a: usize, b: usize, limit: u32) -> u32 {
     let (x, y) = (&data[a..], &data[b..b + limit as usize]);
     let mut length = 0_u32;
-    for (p, q) in x.chunks_exact(8).zip(y.chunks_exact(8)) {
-        let p = u64::from_le_bytes([p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]]);
-        let q = u64::from_le_bytes([q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7]]);
+    for (&p, &q) in x.as_chunks().0.iter().zip(y.as_chunks().0) {
+        let (p, q) = (u64::from_le_bytes(p), u64::from_le_bytes(q));
         if p != q {
             return length + (p ^ q).trailing_zeros() / 8;
         }

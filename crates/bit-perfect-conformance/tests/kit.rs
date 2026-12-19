@@ -97,7 +97,7 @@ impl Raw {
             }
         };
         if self.defect == Defect::TransparentColor && color == PayloadColor::Rgba && depth == 8 {
-            for pixel in data.chunks_exact_mut(4).filter(|p| p[3] == 0) {
+            for pixel in data.as_chunks_mut::<4>().0.iter_mut().filter(|p| p[3] == 0) {
                 pixel.fill(0);
             }
         }
@@ -195,10 +195,7 @@ fn wrap(payload: &EncodedPayload) -> Vec<u8> {
 
 fn read_palette(file: &[u8]) -> Result<Vec<[u8; 4]>, String> {
     let len = usize::from(u16::from_le_bytes([file[10], file[11]]));
-    Ok(file[12..12 + 4 * len]
-        .chunks_exact(4)
-        .map(|c| [c[0], c[1], c[2], c[3]])
-        .collect())
+    Ok(file[12..12 + 4 * len].as_chunks().0.to_vec())
 }
 
 fn extract_payload(file: &[u8]) -> Result<Vec<u8>, String> {
@@ -222,8 +219,8 @@ fn decode(file: &[u8]) -> Result<Image, String> {
         kind => return Err(format!("unknown kind {kind}")),
     };
     let samples = if file[8] == 16 {
-        let words = data.chunks_exact(2);
-        SampleBuf::U16(words.map(|b| u16::from_be_bytes([b[0], b[1]])).collect())
+        let (words, _) = data.as_chunks();
+        SampleBuf::U16(words.iter().map(|&w| u16::from_be_bytes(w)).collect())
     } else {
         SampleBuf::U8(data)
     };

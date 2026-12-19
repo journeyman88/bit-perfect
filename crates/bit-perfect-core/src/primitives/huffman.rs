@@ -39,7 +39,7 @@ pub fn code_lengths(frequencies: &[u32], max_length: u8) -> Vec<u8> {
         let mut merged = Vec::with_capacity(2 * n);
         let mut is_pair = Vec::with_capacity(2 * n);
         let mut next_leaf = leaves.iter().map(|&(f, _)| u64::from(f)).peekable();
-        for pair in weights.chunks_exact(2).map(|p| p[0] + p[1]) {
+        for pair in weights.as_chunks().0.iter().map(|[a, b]| a + b) {
             while let Some(leaf) = next_leaf.next_if(|&leaf| leaf <= pair) {
                 merged.push(leaf);
                 is_pair.push(false);

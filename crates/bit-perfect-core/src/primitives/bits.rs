@@ -89,11 +89,11 @@ impl BitWriter {
             self.bytes.extend_from_slice(bytes);
             return;
         }
-        let mut words = bytes.chunks_exact(4);
-        for w in &mut words {
-            self.write(u32::from_le_bytes([w[0], w[1], w[2], w[3]]), 32);
+        let (words, rest) = bytes.as_chunks();
+        for &word in words {
+            self.write(u32::from_le_bytes(word), 32);
         }
-        for &byte in words.remainder() {
+        for &byte in rest {
             self.write(u32::from(byte), 8);
         }
     }
