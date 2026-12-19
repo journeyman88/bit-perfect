@@ -31,7 +31,11 @@ context: |
   `bit-perfect` is the facade, with one feature per format. Crates are
   released together with the same version and depend on each other with `=`.
 
-  Formats: PNG and WebP (VP8L) first. The first user is pixel-perfect.
+  Formats: PNG and WebP (VP8L) first.
+
+  Audience: a generic library, for any lossless use: photographs, scans,
+  digital painting, graphics, textures, animations, images inside other
+  containers. No single application is the measure of a decision.
 
   Process: a change to behavior starts as an OpenSpec change. Git commits are
   made only by the human maintainer.
