@@ -3,9 +3,10 @@
 
 //! Every format, used without knowing which it is.
 
-#![cfg(all(feature = "png", feature = "webp"))]
+#![cfg(all(feature = "png", feature = "qoi", feature = "webp"))]
 
 use bit_perfect::png::PngEncoder;
+use bit_perfect::qoi::QoiEncoder;
 use bit_perfect::webp::WebpEncoder;
 use bit_perfect::{
     ChannelLayout, EncodeOptions, ImageEncoder, ImageView, Metadata, Palette, Samples,
@@ -17,6 +18,7 @@ fn encoders_are_interchangeable() {
     let encoders: Vec<Box<dyn ImageEncoder>> = vec![
         Box::new(PngEncoder::new()),
         Box::new(WebpEncoder::new()),
+        Box::new(QoiEncoder::new()),
         Box::new(PngEncoder::new().with_palette(palette.clone())),
         Box::new(WebpEncoder::new().with_palette(palette)),
     ];
@@ -28,6 +30,7 @@ fn encoders_are_interchangeable() {
         let file = encoder.encode(image, &Metadata::default(), &options);
         let start = match encoder.format().name {
             "PNG" => &b"\x89PNG"[..],
+            "QOI" => b"qoif",
             "WebP" => b"RIFF",
             other => panic!("{other}"),
         };
@@ -36,5 +39,5 @@ fn encoders_are_interchangeable() {
         assert_eq!((payload.layout.width, payload.layout.height), (2, 1));
         names.push(encoder.format().name);
     }
-    assert_eq!(names, ["PNG", "WebP", "PNG", "WebP"]);
+    assert_eq!(names, ["PNG", "WebP", "QOI", "PNG", "WebP"]);
 }

@@ -10,6 +10,8 @@
 //! - [`libwebp`]: the reference implementation of WebP;
 //! - [`vp8l`]: a simple decoder of lossless WebP that tells how an image is
 //!   stored;
+//! - [`qoi`]: the reference implementation of QOI;
+//! - [`qoi_chunks`]: a strict reader of QOI files that lists their chunks;
 //! - [`float_scan`]: finds floating point in the sources.
 
 pub mod bytes;
@@ -20,5 +22,7 @@ pub mod inflate;
 pub mod kit;
 pub mod libpng;
 pub mod libwebp;
+pub mod qoi;
+pub mod qoi_chunks;
 pub mod vp8l;
 pub mod workspace;
