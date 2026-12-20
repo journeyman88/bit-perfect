@@ -51,19 +51,25 @@ Interlacing and animations are not.
 Sizes and times on 71 [real images](docs/tuning-images.md), 83 megapixels in
 all, with a 16-thread processor:
 
-| Encoder | Total, MB | Seconds |
-|---|---|---|
-| effort 1 | 74.4 | 0.9 |
-| effort 5 | 71.6 | 4.8 |
-| effort 7 | 71.0 | 8.6 |
-| effort 9 | 70.7 | 41.8 |
-| libpng 1.6.50, level 6 (one thread) | 80.2 | 12.7 |
-| libpng 1.6.50, level 9 (one thread) | 79.2 | 54.5 |
-| `png` 0.18, level 9, adaptive filters (one thread) | 79.2 | 52.3 |
-| oxipng 10.2, level 2 | 71.6 | 20.0 |
-| oxipng 10.2, level 6 | 71.0 | 83.6 |
+| Encoder | Total, MB | Seconds, 16 threads | Seconds, one thread |
+|---|---|---|---|
+| effort 0 | 74.8 | 0.8 | 3.0 |
+| effort 1 | 74.4 | 0.9 | 4.1 |
+| effort 2 | 74.0 | 1.0 | 4.5 |
+| effort 3 | 73.7 | 2.3 | 10.8 |
+| effort 4 | 73.5 | 2.5 | 12.1 |
+| effort 5 | 71.6 | 5.6 | 25.6 |
+| effort 6 | 71.1 | 7.2 | 33.1 |
+| effort 7 | 71.0 | 9.7 | 44.3 |
+| effort 8 | 70.8 | 22.8 | 116.4 |
+| effort 9 | 70.7 | 56.8 | 299.4 |
+| libpng 1.6.50, level 6 | 80.2 | – | 12.5 |
+| libpng 1.6.50, level 9 | 79.2 | – | 53.1 |
+| `png` 0.18, level 9, adaptive filters | 79.2 | – | 50.4 |
+| oxipng 10.2, level 2 | 71.6 | 20.1 | 26.5 |
+| oxipng 10.2, level 6 | 71.0 | 83.8 | 269.7 |
 
-With one thread, efforts 2 and 5 take 4 and 26 seconds.
+A dash marks the encoders that use only one thread.
 
 ## WebP
 
@@ -76,18 +82,23 @@ that change the pixels to save space.
 
 Sizes and times on the same images, without the four that need 16 bits:
 
-| Encoder | Total, MB | Seconds |
-|---|---|---|
-| effort 1 | 54.2 | 3.2 |
-| effort 3 | 50.6 | 11.4 |
-| effort 5 | 48.3 | 25.6 |
-| effort 7 | 47.9 | 46.9 |
-| effort 9 | 47.6 | 132.2 |
-| libwebp 1.6, lossless level 6 (one thread) | 50.0 | 18.7 |
-| libwebp 1.6, lossless level 9 (one thread) | 48.9 | 372.7 |
-| our PNG encoder, effort 9 | 63.5 | 61.8 |
+| Encoder | Total, MB | Seconds, 16 threads | Seconds, one thread |
+|---|---|---|---|
+| effort 0 | 54.7 | 2.4 | 3.6 |
+| effort 1 | 54.2 | 3.0 | 5.7 |
+| effort 2 | 53.9 | 3.2 | 7.2 |
+| effort 3 | 50.6 | 10.0 | 34.0 |
+| effort 4 | 49.4 | 13.2 | 44.8 |
+| effort 5 | 48.3 | 23.0 | 87.8 |
+| effort 6 | 48.1 | 34.1 | 151.2 |
+| effort 7 | 47.9 | 43.3 | 192.7 |
+| effort 8 | 47.7 | 64.8 | 308.1 |
+| effort 9 | 47.6 | 119.5 | 582.0 |
+| libwebp 1.6, lossless level 6 | 50.0 | – | 16.7 |
+| libwebp 1.6, lossless level 9 | 48.9 | – | 332.9 |
+| our PNG encoder, effort 9 | 63.5 | 53.8 | 290.7 |
 
-With one thread, efforts 2 and 5 take 8 and 99 seconds.
+A dash marks the encoders that use only one thread.
 
 ## Versions and stable output
 
