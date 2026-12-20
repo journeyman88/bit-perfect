@@ -115,20 +115,25 @@ not allow.
 
 Sizes and times on the same 71 images as PNG:
 
-| Encoder | Total, MB | Of which the four with 16 bits | Seconds |
-|---|---|---|---|
-| effort 0 | 66.7 | 6.5 | 2.1 |
-| effort 1 | 65.2 | 6.5 | 3.4 |
-| effort 3 | 63.1 | 6.1 | 12.1 |
-| effort 5 | 63.0 | 6.1 | 15.4 |
-| effort 7 | 62.8 | 6.1 | 47.5 |
-| effort 9 | 62.8 | 6.1 | 116.3 |
-| OpenJPEG 2.5, lossless defaults (one thread) | 66.8 | 6.5 | 9.3 |
-| our PNG encoder, effort 9 | 70.7 | 7.2 | 55.2 |
+| Encoder | Total, MB | Of which the four with 16 bits | Seconds, 16 threads | Seconds, one thread |
+|---|---|---|---|---|
+| effort 0 | 66.7 | 6.5 | 1.8 | 12.0 |
+| effort 1 | 65.2 | 6.5 | 3.1 | 22.4 |
+| effort 2 | 64.3 | 6.5 | 6.0 | 45.5 |
+| effort 3 | 63.1 | 6.1 | 12.3 | 97.2 |
+| effort 4 | 63.1 | 6.1 | 12.3 | 99.1 |
+| effort 5 | 63.0 | 6.1 | 14.9 | 116.7 |
+| effort 6 | 63.0 | 6.1 | 14.9 | 116.5 |
+| effort 7 | 62.8 | 6.1 | 43.4 | 352.6 |
+| effort 8 | 62.8 | 6.1 | 64.5 | 526.0 |
+| effort 9 | 62.8 | 6.1 | 110.4 | 887.0 |
+| OpenJPEG 2.5, lossless defaults | 66.8 | 6.5 | – | 9.5 |
+| our PNG encoder, effort 9 | 70.7 | 7.2 | 41.0 | 294.1 |
+
+A dash marks the encoders that use only one thread. Efforts 3 and 4 do the same work, and
+so do 5 and 6.
 
 Without the four images with 16 bits, effort 5 gives 56.9 MB and our WebP encoder 48.3 MB.
-
-With one thread, efforts 1 and 5 take 50 and 118 seconds.
 
 ## Versions and stable output
 
