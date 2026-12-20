@@ -14,6 +14,8 @@
 //! - [`jpeg2000`]: an independent decoder of JPEG 2000;
 //! - [`j2k`]: a simple and strict decoder of JPEG 2000 that tells how an image
 //!   is stored;
+//! - [`qoi`]: the reference implementation of QOI;
+//! - [`qoi_chunks`]: a strict reader of QOI files that lists their chunks;
 //! - [`float_scan`]: finds floating point in the sources.
 
 pub mod bytes;
@@ -27,5 +29,7 @@ pub mod kit;
 pub mod libpng;
 pub mod libwebp;
 pub mod openjpeg;
+pub mod qoi;
+pub mod qoi_chunks;
 pub mod vp8l;
 pub mod workspace;

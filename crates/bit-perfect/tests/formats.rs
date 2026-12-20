@@ -3,10 +3,16 @@
 
 //! Every format, used without knowing which it is.
 
-#![cfg(all(feature = "jpeg2000", feature = "png", feature = "webp"))]
+#![cfg(all(
+    feature = "jpeg2000",
+    feature = "png",
+    feature = "qoi",
+    feature = "webp"
+))]
 
 use bit_perfect::jpeg2000::Jpeg2000Encoder;
 use bit_perfect::png::PngEncoder;
+use bit_perfect::qoi::QoiEncoder;
 use bit_perfect::webp::WebpEncoder;
 use bit_perfect::{
     ChannelLayout, EncodeOptions, ImageEncoder, ImageView, Metadata, Palette, Samples,
@@ -19,6 +25,7 @@ fn encoders_are_interchangeable() {
         Box::new(PngEncoder::new()),
         Box::new(WebpEncoder::new()),
         Box::new(Jpeg2000Encoder::new()),
+        Box::new(QoiEncoder::new()),
         Box::new(PngEncoder::new().with_palette(palette.clone())),
         Box::new(WebpEncoder::new().with_palette(palette.clone())),
         Box::new(Jpeg2000Encoder::new().with_palette(palette)),
@@ -31,6 +38,7 @@ fn encoders_are_interchangeable() {
         let file = encoder.encode(image, &Metadata::default(), &options);
         let start = match encoder.format().name {
             "PNG" => &b"\x89PNG"[..],
+            "QOI" => b"qoif",
             "WebP" => b"RIFF",
             "JPEG 2000" => b"\0\0\0\x0cjP  ",
             other => panic!("{other}"),
@@ -41,5 +49,5 @@ fn encoders_are_interchangeable() {
         names.push(encoder.format().name);
     }
     let all = ["PNG", "WebP", "JPEG 2000"];
-    assert_eq!(names, [all, all].concat());
+    assert_eq!(names, [&all[..], &["QOI"], &all].concat());
 }

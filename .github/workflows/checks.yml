@@ -39,6 +39,7 @@ jobs:
       - run: cargo clippy -p bit-perfect --no-default-features --locked -- -D warnings
       - run: cargo clippy -p bit-perfect --no-default-features --features jpeg2000 --locked -- -D warnings
       - run: cargo clippy -p bit-perfect --no-default-features --features png --locked -- -D warnings
+      - run: cargo clippy -p bit-perfect --no-default-features --features qoi --locked -- -D warnings
       - run: cargo clippy -p bit-perfect --no-default-features --features webp --locked -- -D warnings
       # Checks that the lints still reject what they are meant to reject.
       - run: cargo test -p bit-perfect-conformance --test lints --locked -- --ignored

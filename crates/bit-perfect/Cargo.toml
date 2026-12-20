@@ -8,11 +8,13 @@ license.workspace = true
 readme = "../../README.md"
 
 [features]
-default = ["jpeg2000", "png", "webp"]
+default = ["jpeg2000", "png", "qoi", "webp"]
 # The lossless JPEG 2000 encoder.
 jpeg2000 = ["dep:bit-perfect-jpeg2000"]
 # The PNG encoder.
 png = ["dep:bit-perfect-png"]
+# The QOI encoder.
+qoi = ["dep:bit-perfect-qoi"]
 # The lossless WebP encoder.
 webp = ["dep:bit-perfect-webp"]
 
@@ -20,6 +22,7 @@ webp = ["dep:bit-perfect-webp"]
 bit-perfect-core.workspace = true
 bit-perfect-jpeg2000 = { workspace = true, optional = true }
 bit-perfect-png = { workspace = true, optional = true }
+bit-perfect-qoi = { workspace = true, optional = true }
 bit-perfect-webp = { workspace = true, optional = true }
 
 [lints]

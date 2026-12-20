@@ -15,6 +15,7 @@ dependencies = [
  "bit-perfect-core",
  "bit-perfect-jpeg2000",
  "bit-perfect-png",
+ "bit-perfect-qoi",
  "bit-perfect-webp",
 ]
 
@@ -68,6 +69,18 @@ dependencies = [
  "oxipng",
  "png",
  "rayon",
+]
+
+[[package]]
+name = "bit-perfect-qoi"
+version = "0.1.0"
+dependencies = [
+ "bit-perfect-conformance",
+ "bit-perfect-core",
+ "bit-perfect-png",
+ "bit-perfect-webp",
+ "png",
+ "qoi",
 ]
 
 [[package]]
@@ -452,6 +465,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "qoi"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f6d64c71eb498fe9eae14ce4ec935c555749aef511cca85b5568910d6e48001"
+dependencies = [
+ "bytemuck",
 ]
 
 [[package]]

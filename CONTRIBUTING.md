@@ -17,6 +17,7 @@ Specs, documentation and code comments are in English.
   not tied to one image format, such as Huffman codes and DEFLATE.
 - `crates/bit-perfect-jpeg2000/`: the lossless JPEG 2000 encoder.
 - `crates/bit-perfect-png/`: the PNG encoder.
+- `crates/bit-perfect-qoi/`: the QOI encoder.
 - `crates/bit-perfect-webp/`: the lossless WebP encoder.
 - `crates/bit-perfect-conformance/`: checks and test tools, never published.
 
@@ -84,6 +85,13 @@ And for JPEG 2000, compared with OpenJPEG and with our other encoders:
 ```sh
 cargo run --release -p bit-perfect-jpeg2000 --example compare_jpeg2000
 cargo run --release -p bit-perfect-jpeg2000 --example compare_jpeg2000 -- -o -e 159 test-imgs
+```
+
+For QOI only the speed can change, because the files must be those of the reference
+implementation:
+
+```sh
+cargo run --release -p bit-perfect-qoi --example compare_qoi -- test-imgs
 ```
 
 ## Checks
