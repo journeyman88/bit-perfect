@@ -110,7 +110,7 @@ fn colors_with_the_same_position() {
 fn black_from_the_beginning_is_not_in_the_table() {
     let (black, other) = ([0, 0, 0, 255], [200, 100, 50, 255]);
     let position = qoi_chunks::position(black);
-    // `encode` checks that both decoders agree.
+    // `encode` checks that the decoders agree.
     let chunks = chunks(&[black, black, other, black, other, black]);
     assert_eq!(chunks[2], Chunk::Rgb(0, 0, 0));
     assert_eq!(chunks[4], Chunk::Index(position));

@@ -8,18 +8,24 @@ mod common;
 
 use std::path::Path;
 
-use bit_perfect_conformance::kit::{Codec, assert_conforms};
-use bit_perfect_conformance::{images, qoi, qoi_chunks};
+use bit_perfect_conformance::images::{self, Image};
+use bit_perfect_conformance::kit::{Codec, Read, assert_conforms};
+use bit_perfect_conformance::{qoi, qoi_chunks};
 use bit_perfect_core::PayloadColor;
 use bit_perfect_qoi::QoiEncoder;
-use common::{decode_with_crate, encode};
+use common::{decoders, encode};
 
 #[test]
 fn qoi_conforms() {
+    let decoders = decoders();
+    let decoders: Vec<(&str, Read<Image>)> = decoders
+        .iter()
+        .map(|(n, d)| (*n, d as Read<Image>))
+        .collect();
     let codec = Codec {
         encoder: &QoiEncoder::new(),
         max_bit_depth: 8,
-        decoders: &[("qoi.h", &qoi::decode), ("qoi", &decode_with_crate)],
+        decoders: &decoders,
         extract_payload: &|file| Ok(qoi_chunks::read(file)?.payload.to_vec()),
         wrap_payload: &|payload| {
             let layout = &payload.layout;

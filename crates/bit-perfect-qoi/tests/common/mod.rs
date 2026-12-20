@@ -8,7 +8,21 @@ use bit_perfect_conformance::{qoi as reference, qoi_chunks};
 use bit_perfect_core::{ChannelLayout, EncodeOptions, ImageEncoder, Metadata};
 use bit_perfect_qoi::QoiEncoder;
 
-pub fn decode_with_crate(file: &[u8]) -> Result<Image, String> {
+type Decoder = fn(&[u8]) -> Result<Image, String>;
+
+/// The decoders that read every file. The crate `qoi` 0.4.1 is left out on
+/// big-endian machines: it computes the positions in the table of colors from
+/// `u32::from_ne_bytes`, so there it finds the wrong colors, in files that are
+/// valid and identical to those of the other machines.
+pub fn decoders() -> Vec<(&'static str, Decoder)> {
+    let mut decoders: Vec<(&'static str, Decoder)> = vec![("qoi.h", reference::decode)];
+    if cfg!(target_endian = "little") {
+        decoders.push(("qoi", decode_with_crate));
+    }
+    decoders
+}
+
+fn decode_with_crate(file: &[u8]) -> Result<Image, String> {
     let (header, samples) = qoi::decode_to_vec(file).map_err(|e| e.to_string())?;
     Ok(Image {
         width: header.width,
@@ -21,7 +35,7 @@ pub fn decode_with_crate(file: &[u8]) -> Result<Image, String> {
     })
 }
 
-/// Encodes with the default options, and checks the file with two decoders
+/// Encodes with the default options, and checks the file with the decoders
 /// and with the reader of chunks.
 pub fn encode(image: &Image) -> Vec<u8> {
     let file = QoiEncoder::new()
@@ -36,10 +50,10 @@ pub fn encode(image: &Image) -> Vec<u8> {
 }
 
 pub fn check(file: &[u8], image: &Image) {
-    for decoded in [reference::decode(file), decode_with_crate(file)] {
-        let decoded = decoded.unwrap();
+    for (name, decode) in decoders() {
+        let decoded = decode(file).unwrap();
         assert_eq!((decoded.width, decoded.height), (image.width, image.height));
-        assert!(decoded.rgba16() == image.rgba16());
+        assert!(decoded.rgba16() == image.rgba16(), "{name}");
     }
     qoi_chunks::read(file).unwrap();
 }
