@@ -77,6 +77,60 @@ const fn straight(h: u16, v: u16, d: u16) -> u8 {
     }
 }
 
+/// Tables D.2 and D.3: the context of a sign and if the bit is inverted, for
+/// the neighbors above (bits 0 and 1), left (2 and 3), right (4 and 5) and
+/// below (6 and 7). Of each, the higher bit tells if it is significant and the
+/// lower one if it is negative.
+static SIGNS: [(u8, u32); 256] = {
+    let mut table = [(0_u8, 0_u32); 256];
+    let mut i = 0;
+    while i < 256 {
+        table[i] = match (sign_of(i, 2) + sign_of(i, 4), sign_of(i, 0) + sign_of(i, 6)) {
+            (1.., 1..) => (13, 0),
+            (1.., 0_i32) => (12, 0),
+            (1.., _) => (11, 0),
+            (0_i32, 1..) => (10, 0),
+            (0_i32, 0_i32) => (9, 0),
+            (0_i32, _) => (10, 1),
+            (_, 1..) => (11, 1),
+            (_, 0_i32) => (12, 1),
+            _ => (13, 1),
+        };
+        i += 1;
+    }
+    table
+};
+
+/// 1 for a positive neighbor, -1 for a negative one, 0 for one not
+/// significant.
+const fn sign_of(bits: usize, at: usize) -> i32 {
+    match (bits >> (at + 1) & 1, bits >> at & 1) {
+        (0, _) => 0,
+        (_, 0) => 1,
+        _ => -1,
+    }
+}
+
+/// Sets the bits of a sample in the words of its column and of those around.
+#[inline]
+fn mark(words: &mut [u32], at: usize, row: usize, stride: usize) {
+    words[at] |= 1 << (3 * row + 4);
+    words[at - 1] |= 1 << (3 * row + 5);
+    words[at + 1] |= 1 << (3 * row + 3);
+    if row == 0 {
+        let above = at - stride;
+        words[above - 1] |= 1 << 17_u32;
+        words[above] |= 1 << 16_u32;
+        words[above + 1] |= 1 << 15_u32;
+    }
+    if row == 3 {
+        let below = at + stride;
+        words[below - 1] |= 1 << 2_u32;
+        words[below] |= 1 << 1_u32;
+        words[below + 1] |= 1;
+    }
+}
+
 static LOW: [u8; 512] = zero_contexts(Orientation::Low);
 static HORIZONTAL: [u8; 512] = zero_contexts(Orientation::Horizontal);
 static DIAGONAL: [u8; 512] = zero_contexts(Orientation::Diagonal);
@@ -100,6 +154,9 @@ struct Coder {
     words: Vec<u32>,
     /// For each word, the samples that are negative.
     negative: Vec<u8>,
+    /// Like the bits 0 to 17 of the words, for the samples that are
+    /// significant and negative.
+    signs: Vec<u32>,
     /// Four samples for each column of each stripe.
     magnitudes: Vec<[u32; 4]>,
     contexts: &'static [u8; 512],
@@ -122,6 +179,7 @@ pub fn encode(
         stride: width + 2,
         words: vec![0; words],
         negative: vec![0; words],
+        signs: vec![0; words],
         magnitudes: vec![[0; 4]; width * stripes],
         contexts: match orientation {
             Orientation::Low => &LOW,
@@ -175,54 +233,16 @@ impl Coder {
 
     /// Codes the sign of a sample and marks it as significant.
     fn sign(&mut self, at: usize, row: usize) {
-        let word = self.words[at];
-        // 1 for a positive neighbor, -1 for a negative one.
-        let value = |significant: u32, at: usize, row: usize| -> i32 {
-            match (significant & 1, self.negative[at] >> row & 1) {
-                (0, _) => 0_i32,
-                (_, 0) => 1_i32,
-                _ => -1_i32,
-            }
-        };
-        let left = value(word >> (3 * row + 3), at - 1, row);
-        let right = value(word >> (3 * row + 5), at + 1, row);
-        let above = match row {
-            0 => value(word >> 1_u32, at - self.stride, 3),
-            _ => value(word >> (3 * row + 1), at, row - 1),
-        };
-        let below = match row {
-            3 => value(word >> 16_u32, at + self.stride, 0),
-            _ => value(word >> (3 * row + 7), at, row + 1),
-        };
-        // Tables D.2 and D.3.
-        let (context, flip) = match (left + right, above + below) {
-            (1.., 1..) => (13, 0),
-            (1.., 0_i32) => (12, 0),
-            (1.., _) => (11, 0),
-            (0_i32, 1..) => (10, 0),
-            (0_i32, 0_i32) => (9, 0),
-            (0_i32, _) => (10, 1),
-            (_, 1..) => (11, 1),
-            (_, 0_i32) => (12, 1),
-            _ => (13, 1),
-        };
-        let bit = u32::from(self.negative[at] >> row & 1);
-        self.mq.encode(context, bit ^ flip);
-
-        self.words[at] |= 1 << (3 * row + 4);
-        self.words[at - 1] |= 1 << (3 * row + 5);
-        self.words[at + 1] |= 1 << (3 * row + 3);
-        if row == 0 {
-            let above = at - self.stride;
-            self.words[above - 1] |= 1 << 17_u32;
-            self.words[above] |= 1 << 16_u32;
-            self.words[above + 1] |= 1 << 15_u32;
-        }
-        if row == 3 {
-            let below = at + self.stride;
-            self.words[below - 1] |= 1 << 2_u32;
-            self.words[below] |= 1 << 1_u32;
-            self.words[below + 1] |= 1;
+        // The four neighbors in line: significant (odd bits), and negative
+        // (the even bit below).
+        let near = self.words[at] >> (3 * row) & 0xaa;
+        let negative_near = self.signs[at] >> (3 * row) & 0xaa;
+        let (context, flip) = SIGNS[(near | negative_near >> 1_u32) as usize];
+        let negative = self.negative[at] >> row & 1 == 1;
+        self.mq.encode(context, u32::from(negative) ^ flip);
+        mark(&mut self.words, at, row, self.stride);
+        if negative {
+            mark(&mut self.signs, at, row, self.stride);
         }
     }
 
@@ -240,7 +260,9 @@ impl Coder {
     /// First pass: the samples near a significant one.
     fn propagate(&mut self, plane: u32) {
         self.columns(|coder, at, magnitudes, rows| {
-            if coder.words[at] & NEIGHBORS == 0 {
+            // Nothing near, or nothing left to find.
+            let word = coder.words[at];
+            if word & NEIGHBORS == 0 || word & OWN == OWN {
                 return;
             }
             for (row, &magnitude) in magnitudes[..rows].iter().enumerate() {
@@ -280,6 +302,11 @@ impl Coder {
     /// Third pass: everything else.
     fn clean_up(&mut self, plane: u32) {
         self.columns(|coder, at, magnitudes, rows| {
+            // Every sample is already significant.
+            if coder.words[at] & OWN == OWN {
+                coder.words[at] &= !(15 * VISITED);
+                return;
+            }
             let mut first = 0;
             if rows == 4 && coder.words[at] & NEIGHBORS == 0 {
                 let Some(row) = magnitudes.iter().position(|m| m >> plane & 1 == 1) else {

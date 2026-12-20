@@ -117,18 +117,18 @@ Sizes and times on the same 71 images as PNG:
 
 | Encoder | Total, MB | Of which the four with 16 bits | Seconds, 16 threads | Seconds, one thread |
 |---|---|---|---|---|
-| effort 0 | 66.7 | 6.5 | 1.8 | 12.0 |
-| effort 1 | 65.2 | 6.5 | 3.1 | 22.4 |
-| effort 2 | 64.3 | 6.5 | 6.0 | 45.5 |
-| effort 3 | 63.1 | 6.1 | 12.3 | 97.2 |
-| effort 4 | 63.1 | 6.1 | 12.3 | 99.1 |
-| effort 5 | 63.0 | 6.1 | 14.9 | 116.7 |
-| effort 6 | 63.0 | 6.1 | 14.9 | 116.5 |
-| effort 7 | 62.8 | 6.1 | 43.4 | 352.6 |
-| effort 8 | 62.8 | 6.1 | 64.5 | 526.0 |
-| effort 9 | 62.8 | 6.1 | 110.4 | 887.0 |
-| OpenJPEG 2.5, lossless defaults | 66.8 | 6.5 | – | 9.5 |
-| our PNG encoder, effort 9 | 70.7 | 7.2 | 41.0 | 294.1 |
+| effort 0 | 66.7 | 6.5 | 1.7 | 11.3 |
+| effort 1 | 65.2 | 6.5 | 2.9 | 21.0 |
+| effort 2 | 64.3 | 6.5 | 5.5 | 41.8 |
+| effort 3 | 63.1 | 6.1 | 11.2 | 87.5 |
+| effort 4 | 63.1 | 6.1 | 11.4 | 87.3 |
+| effort 5 | 63.0 | 6.1 | 13.8 | 103.5 |
+| effort 6 | 63.0 | 6.1 | 13.9 | 103.4 |
+| effort 7 | 62.8 | 6.1 | 40.4 | 309.5 |
+| effort 8 | 62.8 | 6.1 | 60.5 | 462.9 |
+| effort 9 | 62.8 | 6.1 | 107.3 | 782.1 |
+| OpenJPEG 2.5, lossless defaults | 66.8 | 6.5 | – | 9.4 |
+| our PNG encoder, effort 9 | 70.7 | 7.2 | 40.9 | 294.1 |
 
 A dash marks the encoders that use only one thread. Efforts 3 and 4 do the same work, and
 so do 5 and 6.

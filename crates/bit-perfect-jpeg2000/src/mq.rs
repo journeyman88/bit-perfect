@@ -127,29 +127,25 @@ impl MqEncoder {
         let state = &mut self.contexts[usize::from(context)];
         let entry = TABLE[usize::from(*state)];
         let probability = entry.probability;
-        self.a -= probability;
-        if u32::from(*state & 1) == bit {
-            if self.a & 0x8000 != 0 {
-                self.c += probability;
-                return;
-            }
-            if self.a < probability {
-                self.a = probability;
-            } else {
-                self.c += probability;
-            }
-            *state = entry.next_more;
+        let rest = self.a - probability;
+        let more = u32::from(*state & 1) == bit;
+        // The interval keeps its upper part, the more probable symbol, unless
+        // that part is smaller: then the two parts are exchanged.
+        let upper = (rest < probability) != more;
+        self.a = if upper { rest } else { probability };
+        self.c += if upper { probability } else { 0 };
+        // Without renormalization the state stays.
+        let next = if more {
+            entry.next_more
         } else {
-            if self.a < probability {
-                self.c += probability;
-            } else {
-                self.a = probability;
-            }
-            *state = entry.next_less;
-        }
+            entry.next_less
+        };
+        let stays = more && rest & 0x8000 != 0;
+        *state = if stays { *state } else { next };
         self.renormalize();
     }
 
+    #[inline]
     fn renormalize(&mut self) {
         // The interval goes back to 16 bits.
         let mut shift = self.a.leading_zeros() - 16;
