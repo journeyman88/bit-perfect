@@ -84,16 +84,16 @@ Sizes and times on the same images, without the four that need 16 bits:
 
 | Encoder | Total, MB | Seconds, 16 threads | Seconds, one thread |
 |---|---|---|---|
-| effort 0 | 54.7 | 2.4 | 3.6 |
-| effort 1 | 54.2 | 3.0 | 5.7 |
-| effort 2 | 53.9 | 3.2 | 7.2 |
-| effort 3 | 50.6 | 10.0 | 34.0 |
-| effort 4 | 49.4 | 13.2 | 44.8 |
-| effort 5 | 48.3 | 23.0 | 87.8 |
-| effort 6 | 48.1 | 34.1 | 151.2 |
-| effort 7 | 47.9 | 43.3 | 192.7 |
-| effort 8 | 47.7 | 64.8 | 308.1 |
-| effort 9 | 47.6 | 119.5 | 582.0 |
+| effort 0 | 54.7 | 2.5 | 3.8 |
+| effort 1 | 54.2 | 2.9 | 5.8 |
+| effort 2 | 53.9 | 3.2 | 7.3 |
+| effort 3 | 50.6 | 7.2 | 24.2 |
+| effort 4 | 49.4 | 9.7 | 35.6 |
+| effort 5 | 48.3 | 16.7 | 73.6 |
+| effort 6 | 48.1 | 24.1 | 128.9 |
+| effort 7 | 47.9 | 31.0 | 162.9 |
+| effort 8 | 47.7 | 44.9 | 244.6 |
+| effort 9 | 47.6 | 85.8 | 509.9 |
 | libwebp 1.6, lossless level 6 | 50.0 | – | 16.7 |
 | libwebp 1.6, lossless level 9 | 48.9 | – | 332.9 |
 | our PNG encoder, effort 9 | 63.5 | 53.8 | 290.7 |
