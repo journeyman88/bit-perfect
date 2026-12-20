@@ -24,35 +24,77 @@ fn average(a: Argb, b: Argb) -> Argb {
     (a & b) + (((a ^ b) & 0xfefe_fefe) >> 1_u32)
 }
 
+/// The pixels that are computed together where the bytes are separate, so that
+/// the compiler can use vectors.
+const LANES: usize = 8;
+type Bytes = [u8; 4 * LANES];
+
 #[inline]
-fn each(a: Argb, b: Argb, c: Argb, f: impl Fn(i32, i32, i32) -> i32) -> Argb {
-    let (a, b, c) = (a.to_le_bytes(), b.to_le_bytes(), c.to_le_bytes());
-    let mut result = [0_u8; 4];
-    for i in 0..4 {
-        let value = f(i32::from(a[i]), i32::from(b[i]), i32::from(c[i]));
-        result[i] = value.clamp(0_i32, 255_i32).to_le_bytes()[0];
+fn bytes(pixels: &[Argb; LANES]) -> Bytes {
+    let mut bytes = [0; 4 * LANES];
+    for (bytes, pixel) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(pixels) {
+        *bytes = pixel.to_le_bytes();
     }
-    Argb::from_le_bytes(result)
+    bytes
 }
 
 #[inline]
-fn difference(a: Argb, b: Argb) -> u32 {
-    let (a, b) = (a.to_le_bytes(), b.to_le_bytes());
-    let mut sum = 0_u32;
-    for i in 0..4 {
-        sum += u32::from(a[i].abs_diff(b[i]));
+fn from_bytes(bytes: &Bytes) -> [Argb; LANES] {
+    let mut pixels = [0; LANES];
+    for (bytes, pixel) in bytes.as_chunks::<4>().0.iter().zip(&mut pixels) {
+        *pixel = Argb::from_le_bytes(*bytes);
     }
-    sum
+    pixels
 }
 
-/// The nearest of the two to `left + top - top_left`.
+/// For each pixel the nearest of left and top to `l + t - tl`.
 #[inline]
-fn select(left: Argb, top: Argb, top_left: Argb) -> Argb {
-    if difference(top, top_left) < difference(left, top_left) {
-        left
-    } else {
-        top
+fn select(l: &[Argb; LANES], t: &[Argb; LANES], tl: &[Argb; LANES]) -> [Argb; LANES] {
+    let (lb, tb, tlb) = (bytes(l), bytes(t), bytes(tl));
+    let (mut dt, mut dl) = ([0_u8; 4 * LANES], [0_u8; 4 * LANES]);
+    for i in 0..4 * LANES {
+        dt[i] = tb[i].abs_diff(tlb[i]);
+        dl[i] = lb[i].abs_diff(tlb[i]);
     }
+    let sum = |d: u32| {
+        let pairs = (d & 0x00ff_00ff) + (d >> 8_u32 & 0x00ff_00ff);
+        (pairs + (pairs >> 16_u32)) & 0xffff
+    };
+    let (dt, dl) = (from_bytes(&dt), from_bytes(&dl));
+    let mut result = [0; LANES];
+    for i in 0..LANES {
+        result[i] = if sum(dt[i]) < sum(dl[i]) { l[i] } else { t[i] };
+    }
+    result
+}
+
+/// `l + t - tl`, within the bounds.
+#[inline]
+fn gradient(l: &[Argb; LANES], t: &[Argb; LANES], tl: &[Argb; LANES]) -> [Argb; LANES] {
+    let (l, t, tl) = (bytes(l), bytes(t), bytes(tl));
+    let mut result = [0_u8; 4 * LANES];
+    for i in 0..4 * LANES {
+        let value = i16::from(l[i]) + i16::from(t[i]) - i16::from(tl[i]);
+        result[i] = value.clamp(0, 255).to_le_bytes()[0];
+    }
+    from_bytes(&result)
+}
+
+/// The average of left and top, and half of its difference from `tl`.
+#[inline]
+fn half_gradient(l: &[Argb; LANES], t: &[Argb; LANES], tl: &[Argb; LANES]) -> [Argb; LANES] {
+    let mut averages = [0; LANES];
+    for i in 0..LANES {
+        averages[i] = average(l[i], t[i]);
+    }
+    let (a, tl) = (bytes(&averages), bytes(tl));
+    let mut result = [0_u8; 4 * LANES];
+    for i in 0..4 * LANES {
+        let a = i16::from(a[i]);
+        let value = a + (a - i16::from(tl[i])) / 2;
+        result[i] = value.clamp(0, 255).to_le_bytes()[0];
+    }
+    from_bytes(&result)
 }
 
 /// Writes the differences between some pixels of a row, neither the first of
@@ -61,45 +103,83 @@ fn select(left: Argb, top: Argb, top_left: Argb) -> Argb {
 /// the last pixel of a row comes the first of the next, as the format wants.
 fn predict_row(pixels: &[Argb], start: usize, width: usize, mode: u8, output: &mut [Argb]) {
     let count = output.len();
-    let current = &pixels[start - 1..start + count];
-    let above = &pixels[start - width - 1..=start - width + count];
+    let current = &pixels[start..start + count];
+    let left = &pixels[start - 1..][..count];
+    let top_left = &pixels[start - width - 1..][..count];
+    let top = &pixels[start - width..][..count];
+    let top_right = &pixels[start - width + 1..][..count];
     /// Monomorphic, so that each mode has a loop of its own.
     #[inline]
     fn apply(
         current: &[Argb],
-        above: &[Argb],
+        [left, top, top_right, top_left]: [&[Argb]; 4],
         output: &mut [Argb],
         predict: impl Fn(Argb, Argb, Argb, Argb) -> Argb,
     ) {
-        let pairs = current.windows(2).zip(above.windows(3));
-        for (output, (current, above)) in output.iter_mut().zip(pairs) {
-            let prediction = predict(current[0], above[1], above[2], above[0]);
-            *output = subtract(current[1], prediction);
+        let above = top.iter().zip(top_right).zip(top_left);
+        for (((output, &pixel), &l), ((&t, &tr), &tl)) in
+            output.iter_mut().zip(current).zip(left).zip(above)
+        {
+            *output = subtract(pixel, predict(l, t, tr, tl));
         }
     }
+    /// The same for the modes that need left, top and top left, in groups.
+    #[inline]
+    fn apply_all(
+        current: &[Argb],
+        [left, top, _, top_left]: [&[Argb]; 4],
+        output: &mut [Argb],
+        predict: impl Fn(&[Argb; LANES], &[Argb; LANES], &[Argb; LANES]) -> [Argb; LANES],
+    ) {
+        let (outputs, last_output) = output.as_chunks_mut::<LANES>();
+        let (currents, last_current) = current.as_chunks::<LANES>();
+        let (lefts, last_left) = left.as_chunks::<LANES>();
+        let (tops, last_top) = top.as_chunks::<LANES>();
+        let (top_lefts, last_top_left) = top_left.as_chunks::<LANES>();
+        for ((((output, current), l), t), tl) in outputs
+            .iter_mut()
+            .zip(currents)
+            .zip(lefts)
+            .zip(tops)
+            .zip(top_lefts)
+        {
+            let predicted = predict(l, t, tl);
+            for i in 0..LANES {
+                output[i] = subtract(current[i], predicted[i]);
+            }
+        }
+        if !last_output.is_empty() {
+            let fill = |last: &[Argb]| {
+                let mut all = [0; LANES];
+                all[..last.len()].copy_from_slice(last);
+                all
+            };
+            let predicted = predict(&fill(last_left), &fill(last_top), &fill(last_top_left));
+            for ((output, &pixel), p) in last_output.iter_mut().zip(last_current).zip(predicted) {
+                *output = subtract(pixel, p);
+            }
+        }
+    }
+    let near = [left, top, top_right, top_left];
     match mode {
-        0 => apply(current, above, output, |_, _, _, _| OPAQUE),
-        1 => apply(current, above, output, |l, _, _, _| l),
-        2 => apply(current, above, output, |_, t, _, _| t),
-        3 => apply(current, above, output, |_, _, tr, _| tr),
-        4 => apply(current, above, output, |_, _, _, tl| tl),
-        5 => apply(current, above, output, |l, t, tr, _| {
+        0 => apply(current, near, output, |_, _, _, _| OPAQUE),
+        1 => apply(current, near, output, |l, _, _, _| l),
+        2 => apply(current, near, output, |_, t, _, _| t),
+        3 => apply(current, near, output, |_, _, tr, _| tr),
+        4 => apply(current, near, output, |_, _, _, tl| tl),
+        5 => apply(current, near, output, |l, t, tr, _| {
             average(average(l, tr), t)
         }),
-        6 => apply(current, above, output, |l, _, _, tl| average(l, tl)),
-        7 => apply(current, above, output, |l, t, _, _| average(l, t)),
-        8 => apply(current, above, output, |_, t, _, tl| average(tl, t)),
-        9 => apply(current, above, output, |_, t, tr, _| average(t, tr)),
-        10 => apply(current, above, output, |l, t, tr, tl| {
+        6 => apply(current, near, output, |l, _, _, tl| average(l, tl)),
+        7 => apply(current, near, output, |l, t, _, _| average(l, t)),
+        8 => apply(current, near, output, |_, t, _, tl| average(tl, t)),
+        9 => apply(current, near, output, |_, t, tr, _| average(t, tr)),
+        10 => apply(current, near, output, |l, t, tr, tl| {
             average(average(l, tl), average(t, tr))
         }),
-        11 => apply(current, above, output, |l, t, _, tl| select(l, t, tl)),
-        12 => apply(current, above, output, |l, t, _, tl| {
-            each(l, t, tl, |l, t, tl| l + t - tl)
-        }),
-        _ => apply(current, above, output, |l, t, _, tl| {
-            each(average(l, t), tl, 0, |a, tl, _| a + (a - tl) / 2_i32)
-        }),
+        11 => apply_all(current, near, output, select),
+        12 => apply_all(current, near, output, gradient),
+        _ => apply_all(current, near, output, half_gradient),
     }
 }
 
@@ -162,28 +242,53 @@ fn saved(n: u32, before: u32) -> i64 {
     }
 }
 
-/// The sum of [`space`] for the four channels of some pixels. `counts` is all
-/// zeros, before and after.
-fn pixels_space(pixels: &[Argb], before: &Counts, counts: &mut Counts) -> i64 {
+/// The sum of [`space`] for some channels of some pixels, those whose bit is 1
+/// in `CHANNELS`. `counts` is all zeros, before and after.
+fn pixels_space<const CHANNELS: usize>(
+    pixels: &[Argb],
+    before: &Counts,
+    counts: &mut Counts,
+) -> i64 {
     for value in pixels {
-        for (counts, v) in counts.iter_mut().zip(value.to_le_bytes()) {
-            counts[usize::from(v)] += 1;
+        for (c, (counts, v)) in counts.iter_mut().zip(value.to_le_bytes()).enumerate() {
+            if CHANNELS >> c & 1 == 1 {
+                counts[usize::from(v)] += 1;
+            }
         }
     }
+    let mut total = 0_i64;
     if pixels.len() >= 256 {
-        let total = counts.iter().zip(before).map(|(n, b)| space(n, b)).sum();
-        *counts = NO_COUNTS;
+        for (c, (counts, before)) in counts.iter_mut().zip(before).enumerate() {
+            if CHANNELS >> c & 1 == 1 {
+                total += space(counts, before);
+                counts.fill(0);
+            }
+        }
         return total;
     }
     // Only the symbols that occur, each once.
-    let mut total = 0_i64;
     for value in pixels {
-        for ((counts, before), v) in counts.iter_mut().zip(before).zip(value.to_le_bytes()) {
-            let n = std::mem::take(&mut counts[usize::from(v)]);
-            total -= saved(n, before[usize::from(v)]);
+        let channels = counts.iter_mut().zip(before).zip(value.to_le_bytes());
+        for (c, ((counts, before), v)) in channels.enumerate() {
+            if CHANNELS >> c & 1 == 1 {
+                let n = std::mem::take(&mut counts[usize::from(v)]);
+                total -= saved(n, before[usize::from(v)]);
+            }
         }
     }
     total
+}
+
+/// [`pixels_space`] for the channels that matter. If alpha is always 255, or red
+/// and blue are always 0, they are predicted exactly by every mode, so they do
+/// not change the choice.
+fn space_of(pixels: &[Argb]) -> fn(&[Argb], &Counts, &mut Counts) -> i64 {
+    let changes = pixels.iter().fold(0, |all, &pixel| all | (pixel ^ OPAQUE));
+    match changes.to_le_bytes().map(|channel| channel > 0) {
+        [false, _, false, false] => pixels_space::<0b0010>,
+        [_, _, _, false] => pixels_space::<0b0111>,
+        _ => pixels_space::<0b1111>,
+    }
 }
 
 const BIT: i64 = 1 << cost::LOG2_FRACTION_BITS;
@@ -212,6 +317,7 @@ pub fn choose(
     if let [only] = prediction.modes {
         return vec![*only; columns * rows];
     }
+    let space_of = space_of(pixels);
     let parts = parallel::map(&row_groups(rows), single_thread, |group| {
         let mut before = NO_COUNTS;
         let mut modes: Vec<u8> = Vec::with_capacity(group.len() * columns);
@@ -231,7 +337,7 @@ pub fn choose(
                     for (y, output) in lines.clone().zip(block.chunks_exact_mut(length)) {
                         residuals(pixels, width, (start, y), mode, output);
                     }
-                    let mut total = pixels_space(&block, &before, &mut counts);
+                    let mut total = space_of(&block, &before, &mut counts);
                     // The mode must be stored too.
                     if left != Some(mode) {
                         total += 2 * BIT;

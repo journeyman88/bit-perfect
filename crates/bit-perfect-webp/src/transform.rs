@@ -3,13 +3,16 @@
 
 //! The transforms that come before the compression of an image.
 
+use std::borrow::Cow;
+use std::sync::Arc;
+
 use bit_perfect_core::primitives::bits::{BitWriter, Bits};
 use bit_perfect_core::primitives::parallel;
 
 use crate::image::details;
 use crate::palette::{index_image, packing};
 use crate::predictor::{self, Prediction};
-use crate::shift::{self, Coloring};
+use crate::shift::{self, Coloring, Multipliers};
 use crate::source::{Argb, OPAQUE, subtract};
 
 /// The transforms of an image without a palette, in the order in which they
@@ -39,13 +42,8 @@ pub struct Indexed<'a> {
 }
 
 impl Indexed<'_> {
-    pub fn transform(
-        &self,
-        width: u32,
-        prediction: Option<Prediction>,
-        single_thread: bool,
-    ) -> Transformed {
-        let mut writer = BitWriter::new();
+    /// Writes the color table.
+    fn write(&self, writer: &mut BitWriter, single_thread: bool) {
         writer.write(0b111, 3);
         let count = u32::try_from(self.table.len()).expect("at most 256");
         writer.write(count - 1, 8);
@@ -61,45 +59,108 @@ impl Indexed<'_> {
             })
             .collect();
         writer.write_bits(&details(&differences, count, single_thread));
-        let packing = packing(self.table.len());
-        let pixels = index_image(
-            self.positions,
-            &self.indices,
-            width as usize,
-            packing,
-            single_thread,
-        );
-        let chain = Chain {
-            subtract_green: false,
-            prediction,
-            coloring: None,
-        };
-        chain.apply_after(writer, pixels, width.div_ceil(1 << packing), single_thread)
     }
 }
 
-impl Chain {
-    pub fn apply(self, pixels: &[Argb], width: u32, single_thread: bool) -> Transformed {
-        self.apply_after(BitWriter::new(), pixels.to_vec(), width, single_thread)
+/// What to transform, and how.
+#[derive(Clone, Copy)]
+pub struct Candidate<'a> {
+    /// The pixels of the image, used if there is no table.
+    pub pixels: &'a [Argb],
+    pub width: u32,
+    pub table: Option<&'a Indexed<'a>>,
+    pub chain: Chain,
+}
+
+/// The choices for each block, which take most of the time of the transforms
+/// and little memory. Candidates that begin in the same way share them.
+#[derive(Clone)]
+pub struct Choices {
+    /// Empty without a prediction.
+    pub modes: Arc<[u8]>,
+    /// Empty without a color transform.
+    pub multipliers: Arc<[Multipliers]>,
+}
+
+impl Candidate<'_> {
+    /// If both have the same modes.
+    pub fn same_modes(&self, other: &Self) -> bool {
+        let table = match (self.table, other.table) {
+            (None, None) => true,
+            (Some(one), Some(other)) => std::ptr::eq(one, other),
+            _ => false,
+        };
+        table
+            && self.chain.subtract_green == other.chain.subtract_green
+            && self.chain.prediction == other.chain.prediction
     }
 
-    fn apply_after(
-        self,
-        mut writer: BitWriter,
-        mut pixels: Vec<Argb>,
-        width: u32,
-        single_thread: bool,
-    ) -> Transformed {
-        let size = width as usize;
-        if self.subtract_green {
-            writer.write(0b101, 3);
-            pixels = subtract_green(&pixels, single_thread);
+    /// If both have the same modes and multipliers.
+    pub fn same_choices(&self, other: &Self) -> bool {
+        self.same_modes(other) && self.chain.coloring == other.chain.coloring
+    }
+
+    /// The pixels before the prediction, and their width.
+    fn start(&self, single_thread: bool) -> (Cow<'_, [Argb]>, u32) {
+        if let Some(indexed) = self.table {
+            let packing = packing(indexed.table.len());
+            let pixels = index_image(
+                indexed.positions,
+                &indexed.indices,
+                self.width as usize,
+                packing,
+                single_thread,
+            );
+            (pixels.into(), self.width.div_ceil(1 << packing))
+        } else if self.chain.subtract_green {
+            (
+                subtract_green(self.pixels, single_thread).into(),
+                self.width,
+            )
+        } else {
+            (self.pixels.into(), self.width)
         }
-        if let Some(prediction) = self.prediction {
-            let bits = prediction.bits;
-            let modes = predictor::choose(&pixels, size, prediction, single_thread);
-            pixels = predictor::apply(&pixels, size, bits, &modes, single_thread);
-            let image: Vec<Argb> = modes
+    }
+
+    /// The pixels after the prediction, and their width.
+    fn predicted(&self, modes: &[u8], single_thread: bool) -> (Cow<'_, [Argb]>, u32) {
+        let (pixels, width) = self.start(single_thread);
+        let Some(Prediction { bits, .. }) = self.chain.prediction else {
+            return (pixels, width);
+        };
+        let pixels = predictor::apply(&pixels, width as usize, bits, modes, single_thread);
+        (pixels.into(), width)
+    }
+
+    pub fn choose_modes(&self, single_thread: bool) -> Vec<u8> {
+        let Some(prediction) = self.chain.prediction else {
+            return Vec::new();
+        };
+        let (pixels, width) = self.start(single_thread);
+        predictor::choose(&pixels, width as usize, prediction, single_thread)
+    }
+
+    pub fn choose_multipliers(&self, modes: &[u8], single_thread: bool) -> Vec<Multipliers> {
+        let Some(coloring) = self.chain.coloring else {
+            return Vec::new();
+        };
+        let (pixels, width) = self.predicted(modes, single_thread);
+        shift::choose(&pixels, width as usize, coloring, single_thread)
+    }
+
+    pub fn transform(&self, choices: &Choices, single_thread: bool) -> Transformed {
+        let (pixels, width) = self.predicted(&choices.modes, single_thread);
+        let mut pixels = pixels.into_owned();
+        let mut writer = BitWriter::new();
+        if let Some(table) = self.table {
+            table.write(&mut writer, single_thread);
+        }
+        if self.chain.subtract_green {
+            writer.write(0b101, 3);
+        }
+        if let Some(Prediction { bits, .. }) = self.chain.prediction {
+            let image: Vec<Argb> = choices
+                .modes
                 .iter()
                 .map(|&mode| OPAQUE | Argb::from(mode) << 8_u32)
                 .collect();
@@ -107,10 +168,9 @@ impl Chain {
             writer.write(bits - 2, 3);
             writer.write_bits(&details(&image, width.div_ceil(1 << bits), single_thread));
         }
-        if let Some(coloring) = self.coloring {
-            let bits = coloring.bits;
-            let multipliers = shift::choose(&pixels, size, coloring, single_thread);
-            pixels = shift::apply(&pixels, size, bits, &multipliers, single_thread);
+        if let Some(Coloring { bits, .. }) = self.chain.coloring {
+            let multipliers = &choices.multipliers;
+            pixels = shift::apply(&pixels, width as usize, bits, multipliers, single_thread);
             let image: Vec<Argb> = multipliers.iter().map(|m| m.pixel()).collect();
             writer.write(0b011, 3);
             writer.write(bits - 2, 3);
@@ -180,6 +240,27 @@ mod tests {
         coloring: None,
     };
 
+    /// Makes the choices and applies them.
+    fn transform(candidate: Candidate<'_>, single_thread: bool) -> Transformed {
+        let modes = candidate.choose_modes(single_thread);
+        let multipliers = candidate.choose_multipliers(&modes, single_thread);
+        let choices = Choices {
+            modes: modes.into(),
+            multipliers: multipliers.into(),
+        };
+        candidate.transform(&choices, single_thread)
+    }
+
+    fn apply(chain: Chain, pixels: &[Argb], width: u32, single_thread: bool) -> Transformed {
+        let candidate = Candidate {
+            pixels,
+            width,
+            table: None,
+            chain,
+        };
+        transform(candidate, single_thread)
+    }
+
     fn chains() -> Vec<Chain> {
         let mut chains = vec![NONE];
         for (bits, modes) in EACH.iter().map(|&m| (2, m)).chain([(2, ALL), (3, ALL)]) {
@@ -232,7 +313,7 @@ mod tests {
         ] {
             let pixels = mixed(width, height);
             for chain in chains() {
-                let transformed = chain.apply(&pixels, width, false);
+                let transformed = apply(chain, &pixels, width, false);
                 let decoded = decode(&transformed, width, height, &WORK);
                 assert!(argb(&decoded) == pixels, "{width}x{height} {chain:?}");
             }
@@ -261,7 +342,13 @@ mod tests {
                     modes: ALL,
                 };
                 for prediction in [None, Some(prediction)] {
-                    let transformed = indexed.transform(width, prediction, false);
+                    let candidate = Candidate {
+                        pixels: &[],
+                        width,
+                        table: Some(&indexed),
+                        chain: Chain { prediction, ..NONE },
+                    };
+                    let transformed = transform(candidate, false);
                     let decoded = decode(&transformed, width, height, &WORK);
                     assert_eq!(decoded.palette(), Some(table.as_slice()));
                     let expected = positions.iter().map(|&p| table[usize::from(p)]);
@@ -275,8 +362,8 @@ mod tests {
     fn threads_do_not_change_the_choices() {
         let pixels = mixed(301, 270);
         for chain in chains() {
-            let one = chain.apply(&pixels, 301, true);
-            let many = chain.apply(&pixels, 301, false);
+            let one = apply(chain, &pixels, 301, true);
+            let many = apply(chain, &pixels, 301, false);
             assert!(one.header == many.header && one.pixels == many.pixels);
         }
     }
@@ -295,7 +382,7 @@ mod tests {
             }),
             ..NONE
         };
-        let transformed = chain.apply(&pixels, 64, false);
+        let transformed = apply(chain, &pixels, 64, false);
         let decoded = decode(&transformed, 64, 64, &WORK);
         let [vp8l::Transform::Predictor { modes, .. }] = &decoded.transforms[..] else {
             panic!("{:?}", decoded.transforms);

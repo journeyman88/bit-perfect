@@ -137,7 +137,17 @@ fn blocks(
             x %= width;
         }
     }
+    let length = alphabets.len();
     parallel::map(&symbols, single_thread, |symbols| {
+        if symbols.len() > length / 16 {
+            // Counting is faster than sorting.
+            let mut counts = vec![0_u32; length];
+            for &symbol in symbols {
+                counts[usize::from(symbol)] += 1;
+            }
+            let all = (0_u16..).zip(counts);
+            return all.filter(|&(_, count)| count > 0).collect();
+        }
         let mut symbols = symbols.clone();
         symbols.sort_unstable();
         symbols
@@ -231,18 +241,25 @@ fn assign(
         });
         parts.concat()
     });
+    // The costs of a symbol in all the groups are next to each other, so that
+    // the groups are compared together.
+    let count = costs.len();
+    let mut table = vec![0_u32; count * alphabets.len()];
+    for (group, costs) in costs.iter().enumerate() {
+        for (place, &cost) in table[group..].iter_mut().step_by(count).zip(costs) {
+            *place = cost;
+        }
+    }
     parallel::map(blocks, single_thread, |block| {
-        let size = |costs: &[u32]| -> u64 {
-            let symbols = block.iter();
-            symbols
-                .map(|&(symbol, count)| u64::from(count) * u64::from(costs[usize::from(symbol)]))
-                .sum()
-        };
-        let best = (0_u16..)
-            .zip(&costs)
-            .min_by_key(|(_, costs)| size(costs))
-            .expect("there is a group");
-        best.0
+        let mut sizes = vec![0_u64; count];
+        for &(symbol, times) in block {
+            let costs = &table[usize::from(symbol) * count..][..count];
+            for (size, &cost) in sizes.iter_mut().zip(costs) {
+                *size += u64::from(times) * u64::from(cost);
+            }
+        }
+        let best = (0_u16..).zip(sizes).min_by_key(|&(_, size)| size);
+        best.expect("there is a group").0
     })
 }
 
