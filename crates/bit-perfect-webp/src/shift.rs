@@ -49,23 +49,22 @@ fn delta(multiplier: i8, value: u8) -> u8 {
 }
 
 #[inline]
-fn red(multiplier: i8, pixel: Argb) -> u8 {
-    let [_, g, r, _] = pixel.to_le_bytes();
+fn red(multiplier: i8, [_, g, r]: [u8; 3]) -> u8 {
     r.wrapping_sub(delta(multiplier, g))
 }
 
 #[inline]
-fn blue(green_to_blue: i8, red_to_blue: i8, pixel: Argb) -> u8 {
-    let [b, g, r, _] = pixel.to_le_bytes();
+fn blue(green_to_blue: i8, red_to_blue: i8, [b, g, r]: [u8; 3]) -> u8 {
     b.wrapping_sub(delta(green_to_blue, g))
         .wrapping_sub(delta(red_to_blue, r))
 }
 
 #[inline]
 fn shifted(multipliers: Multipliers, pixel: Argb) -> Argb {
-    let [_, g, _, a] = pixel.to_le_bytes();
-    let b = blue(multipliers.green_to_blue, multipliers.red_to_blue, pixel);
-    Argb::from_le_bytes([b, g, red(multipliers.green_to_red, pixel), a])
+    let [b, g, r, a] = pixel.to_le_bytes();
+    let color = [b, g, r];
+    let b = blue(multipliers.green_to_blue, multipliers.red_to_blue, color);
+    Argb::from_le_bytes([b, g, red(multipliers.green_to_red, color), a])
 }
 
 /// The space for a multiplier, which is small if it is equal to a neighbor.
@@ -75,18 +74,45 @@ fn multiplier_space(value: i8, neighbors: [i8; 2]) -> i64 {
     3 * BIT * different + if value == 0 { 0 } else { BIT }
 }
 
-fn count(block: &[Argb], f: impl Fn(Argb) -> u8) -> [u32; 256] {
-    let mut counts = [0_u32; 256];
-    for &pixel in block {
-        counts[usize::from(f(pixel))] += 1;
+/// The blue, the green and the red of a block, each on its own.
+type Channels = [Vec<u8>; 3];
+
+/// How many values are computed together.
+const GROUP: usize = 64;
+
+/// How often `f` gives each value.
+#[inline]
+fn count([blue, green, red]: &Channels, f: impl Fn([u8; 3]) -> u8) -> [u32; 256] {
+    // Close values are often equal, and adding twice in a row to the same
+    // counter is slow: so there are four for each value.
+    let mut counts = [[0_u32; 256]; 4];
+    let mut values = [0_u8; GROUP];
+    let groups = blue.chunks(GROUP).zip(green.chunks(GROUP));
+    for ((blue, green), red) in groups.zip(red.chunks(GROUP)) {
+        // First all the values, so that the compiler can use vectors.
+        let values = &mut values[..blue.len()];
+        for (((value, &b), &g), &r) in values.iter_mut().zip(blue).zip(green).zip(red) {
+            *value = f([b, g, r]);
+        }
+        for values in values.chunks(4) {
+            for (counts, &value) in counts.iter_mut().zip(values) {
+                counts[usize::from(value)] += 1;
+            }
+        }
     }
-    counts
+    let [mut all, others @ ..] = counts;
+    for other in &others {
+        for (all, n) in all.iter_mut().zip(other) {
+            *all += n;
+        }
+    }
+    all
 }
 
 /// The multipliers of a block, given the red and the blue before it, and the
 /// blocks on the left and above.
 fn choose_block(
-    block: &[Argb],
+    block: &Channels,
     before: &[[u32; 256]; 2],
     neighbors: [Multipliers; 2],
     precision: i8,
@@ -160,6 +186,7 @@ pub fn choose(
         let mut before = [[0_u32; 256]; 2];
         let mut all: Vec<Multipliers> = Vec::with_capacity(group.len() * columns);
         let mut block = Vec::with_capacity(side * side);
+        let mut channels = Channels::default();
         for row in group.clone() {
             for column in 0..columns {
                 block.clear();
@@ -179,7 +206,11 @@ pub fn choose(
                 } else {
                     left
                 };
-                let best = choose_block(&block, &before, [left, above], coloring.precision);
+                for (i, channel) in channels.iter_mut().enumerate() {
+                    channel.clear();
+                    channel.extend(block.iter().map(|pixel| pixel.to_le_bytes()[i]));
+                }
+                let best = choose_block(&channels, &before, [left, above], coloring.precision);
                 for &pixel in &block {
                     let [b, _, r, _] = shifted(best, pixel).to_le_bytes();
                     before[0][usize::from(r)] += 1;
