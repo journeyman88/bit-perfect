@@ -77,6 +77,9 @@ jobs:
     env:
       CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_LINKER: s390x-linux-gnu-gcc
       CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_RUNNER: qemu-s390x -L /usr/s390x-linux-gnu
+      # The build script of openjpeg-sys never says that the target is big-endian,
+      # and OpenJPEG would write every number in the wrong order.
+      CFLAGS_s390x_unknown_linux_gnu: -DOPJ_BIG_ENDIAN
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
