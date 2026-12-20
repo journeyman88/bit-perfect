@@ -15,6 +15,7 @@ Specs, documentation and code comments are in English.
 - `crates/bit-perfect/`: the crate users depend on.
 - `crates/bit-perfect-core/`: common types, and the internal primitives that are
   not tied to one image format, such as Huffman codes and DEFLATE.
+- `crates/bit-perfect-jpeg2000/`: the lossless JPEG 2000 encoder.
 - `crates/bit-perfect-png/`: the PNG encoder.
 - `crates/bit-perfect-webp/`: the lossless WebP encoder.
 - `crates/bit-perfect-conformance/`: checks and test tools, never published.
@@ -76,6 +77,13 @@ libwebp takes minutes on many images; `-o` leaves out the other encoders:
 ```sh
 cargo run --release -p bit-perfect-webp --example compare_webp
 cargo run --release -p bit-perfect-webp --example compare_webp -- -o -e 159 test-imgs
+```
+
+And for JPEG 2000, compared with OpenJPEG and with our other encoders:
+
+```sh
+cargo run --release -p bit-perfect-jpeg2000 --example compare_jpeg2000
+cargo run --release -p bit-perfect-jpeg2000 --example compare_jpeg2000 -- -o -e 159 test-imgs
 ```
 
 ## Checks

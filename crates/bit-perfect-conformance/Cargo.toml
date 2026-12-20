@@ -22,6 +22,10 @@ libz-sys = { version = "1.1", features = ["static"] }
 libpng-sys = { version = "1.1.11", features = ["build"] }
 # The reference implementation of WebP, also built from its own sources.
 libwebp-sys = "0.14.5"
+# OpenJPEG, a reference implementation of JPEG 2000, also from its sources.
+openjpeg-sys = "1.0.12"
+# An independent decoder of JPEG 2000.
+jpeg2000-decoder = "0.3.2"
 
 [build-dependencies]
 cc = "1.1"

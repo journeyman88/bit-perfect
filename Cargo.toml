@@ -12,6 +12,7 @@ license = "Apache-2.0"
 # exactly the same version, because any of them can change the output.
 [workspace.dependencies]
 bit-perfect-core = { path = "crates/bit-perfect-core", version = "=0.1.0" }
+bit-perfect-jpeg2000 = { path = "crates/bit-perfect-jpeg2000", version = "=0.1.0" }
 bit-perfect-png = { path = "crates/bit-perfect-png", version = "=0.1.0" }
 bit-perfect-webp = { path = "crates/bit-perfect-webp", version = "=0.1.0" }
 

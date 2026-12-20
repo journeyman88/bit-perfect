@@ -10,10 +10,10 @@ use bit_perfect_core::{Effort, Preset};
 use crate::cluster::Clustering;
 use crate::image::Work;
 use crate::matcher::Search;
-use crate::palette::Order;
 use crate::predictor::Prediction;
 use crate::shift::Coloring;
 use crate::transform::Chain;
+use bit_perfect_core::primitives::order::Order;
 
 /// The candidates to try. The order of the lists decides ties.
 #[derive(Debug, Clone, Copy)]

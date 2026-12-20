@@ -4,7 +4,8 @@ Lossless image encoders in pure Rust whose output is **identical on every
 machine**: same version, same image, same options, same bytes, whatever the
 number of cores, the instruction set or the operating system.
 
-> **Status:** early stage. PNG and lossless WebP are available.
+> **Status:** early stage. PNG, lossless WebP and lossless JPEG 2000 are
+> available.
 > Development is planned with
 > [OpenSpec](https://github.com/Fission-AI/OpenSpec) (see
 > [`openspec/`](openspec/)).
@@ -88,6 +89,35 @@ Sizes and times on the same images, without the four that need 16 bits:
 | our PNG encoder, effort 9 | 63.5 | 61.8 |
 
 With one thread, efforts 2 and 5 take 8 and 99 seconds.
+
+## JPEG 2000
+
+Only lossless JPEG 2000 (Part 1), as JP2 files or as the codestream alone. It stores 8
+and 16 bits per sample. On our images it beats PNG on photographs, paintings and scans,
+and above all on photographs with 16 bits; graphics are larger. With 8 bits, WebP is
+smaller on every kind of image: choose JPEG 2000 for 16 bits, or where the format is
+required. A palette can be imposed, but some programs may not support it.
+
+XMP is supported, and EXIF in the place that other programs use, because the standard
+has none. So are ICC profiles, except those with lookup tables, which JP2 files do
+not allow.
+
+Sizes and times on the same 71 images as PNG:
+
+| Encoder | Total, MB | Of which the four with 16 bits | Seconds |
+|---|---|---|---|
+| effort 0 | 66.7 | 6.5 | 2.1 |
+| effort 1 | 65.2 | 6.5 | 3.4 |
+| effort 3 | 63.1 | 6.1 | 12.1 |
+| effort 5 | 63.0 | 6.1 | 15.4 |
+| effort 7 | 62.8 | 6.1 | 47.5 |
+| effort 9 | 62.8 | 6.1 | 116.3 |
+| OpenJPEG 2.5, lossless defaults (one thread) | 66.8 | 6.5 | 9.3 |
+| our PNG encoder, effort 9 | 70.7 | 7.2 | 55.2 |
+
+Without the four images with 16 bits, effort 5 gives 56.9 MB and our WebP encoder 48.3 MB.
+
+With one thread, efforts 1 and 5 take 50 and 118 seconds.
 
 ## Versions and stable output
 

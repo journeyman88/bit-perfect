@@ -11,5 +11,6 @@ pub mod colors;
 pub mod cost;
 pub mod huffman;
 pub mod metadata;
+pub mod order;
 pub mod parallel;
 pub mod pixels;

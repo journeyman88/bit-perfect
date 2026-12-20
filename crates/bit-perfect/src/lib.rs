@@ -28,6 +28,7 @@
 //!
 //! | Feature | Encoder | Enabled by default |
 //! |---|---|---|
+//! | `jpeg2000` | `jpeg2000::Jpeg2000Encoder` | yes |
 //! | `png` | `png::PngEncoder` | yes |
 //! | `webp` | `webp::WebpEncoder` | yes |
 #![cfg_attr(
@@ -70,6 +71,26 @@ let file = WebpEncoder::new().encode(image, &Metadata::default(), &options)?;
 ```
 "#
 )]
+#![cfg_attr(
+    feature = "jpeg2000",
+    doc = r#"
+A JPEG 2000 file, with 16 bits per sample:
+
+```
+use bit_perfect::jpeg2000::Jpeg2000Encoder;
+use bit_perfect::{
+    ChannelLayout, EncodeOptions, ImageEncoder, ImageView, Metadata, Samples,
+};
+
+let gray = [0, 1000, 40000, 65535];
+let image = ImageView::new(2, 2, ChannelLayout::Gray, Samples::U16(&gray))?;
+let options = EncodeOptions::default();
+let file = Jpeg2000Encoder::new().encode(image, &Metadata::default(), &options)?;
+# assert_eq!(&file[4..8], b"jP  ");
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+"#
+)]
 
 pub use bit_perfect_core::{
     ChannelLayout, Effort, EncodeError, EncodeOptions, EncodedPayload, FormatInfo, ImageEncoder,
@@ -77,6 +98,8 @@ pub use bit_perfect_core::{
     Samples,
 };
 
+#[cfg(feature = "jpeg2000")]
+pub use bit_perfect_jpeg2000 as jpeg2000;
 #[cfg(feature = "png")]
 pub use bit_perfect_png as png;
 #[cfg(feature = "webp")]

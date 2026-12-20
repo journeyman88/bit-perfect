@@ -7,10 +7,12 @@ from the previous release, or "none".
 
 ### Output changes
 
-PNG and WebP: first version.
+PNG, WebP and JPEG 2000: first version.
 
 ### Added
 
+- The lossless JPEG 2000 encoder, `bit_perfect::jpeg2000::Jpeg2000Encoder`, behind the
+  feature `jpeg2000`, which is enabled by default.
 - The lossless WebP encoder, `bit_perfect::webp::WebpEncoder`, behind the feature
   `webp`, which is enabled by default.
 - The PNG encoder, `bit_perfect::png::PngEncoder`, behind the feature `png`,

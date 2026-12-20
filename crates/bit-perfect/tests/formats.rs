@@ -3,8 +3,9 @@
 
 //! Every format, used without knowing which it is.
 
-#![cfg(all(feature = "png", feature = "webp"))]
+#![cfg(all(feature = "jpeg2000", feature = "png", feature = "webp"))]
 
+use bit_perfect::jpeg2000::Jpeg2000Encoder;
 use bit_perfect::png::PngEncoder;
 use bit_perfect::webp::WebpEncoder;
 use bit_perfect::{
@@ -17,8 +18,10 @@ fn encoders_are_interchangeable() {
     let encoders: Vec<Box<dyn ImageEncoder>> = vec![
         Box::new(PngEncoder::new()),
         Box::new(WebpEncoder::new()),
+        Box::new(Jpeg2000Encoder::new()),
         Box::new(PngEncoder::new().with_palette(palette.clone())),
-        Box::new(WebpEncoder::new().with_palette(palette)),
+        Box::new(WebpEncoder::new().with_palette(palette.clone())),
+        Box::new(Jpeg2000Encoder::new().with_palette(palette)),
     ];
     let pixels = [1_u8, 2, 3, 4, 5, 6];
     let image = ImageView::new(2, 1, ChannelLayout::Rgb, Samples::U8(&pixels)).unwrap();
@@ -29,6 +32,7 @@ fn encoders_are_interchangeable() {
         let start = match encoder.format().name {
             "PNG" => &b"\x89PNG"[..],
             "WebP" => b"RIFF",
+            "JPEG 2000" => b"\0\0\0\x0cjP  ",
             other => panic!("{other}"),
         };
         assert!(file.unwrap().starts_with(start));
@@ -36,5 +40,6 @@ fn encoders_are_interchangeable() {
         assert_eq!((payload.layout.width, payload.layout.height), (2, 1));
         names.push(encoder.format().name);
     }
-    assert_eq!(names, ["PNG", "WebP", "PNG", "WebP"]);
+    let all = ["PNG", "WebP", "JPEG 2000"];
+    assert_eq!(names, [all, all].concat());
 }

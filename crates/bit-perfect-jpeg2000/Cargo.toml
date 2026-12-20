@@ -1,0 +1,19 @@
+[package]
+name = "bit-perfect-jpeg2000"
+description = "Lossless JPEG 2000 encoder whose output is identical on every machine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+bit-perfect-core.workspace = true
+
+[dev-dependencies]
+bit-perfect-conformance = { path = "../bit-perfect-conformance" }
+bit-perfect-png.workspace = true
+bit-perfect-webp.workspace = true
+png = "0.18"
+
+[lints]
+workspace = true

@@ -37,6 +37,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # Without any format, then with each one alone.
       - run: cargo clippy -p bit-perfect --no-default-features --locked -- -D warnings
+      - run: cargo clippy -p bit-perfect --no-default-features --features jpeg2000 --locked -- -D warnings
       - run: cargo clippy -p bit-perfect --no-default-features --features png --locked -- -D warnings
       - run: cargo clippy -p bit-perfect --no-default-features --features webp --locked -- -D warnings
       # Checks that the lints still reject what they are meant to reject.

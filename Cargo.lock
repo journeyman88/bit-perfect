@@ -13,6 +13,7 @@ name = "bit-perfect"
 version = "0.1.0"
 dependencies = [
  "bit-perfect-core",
+ "bit-perfect-jpeg2000",
  "bit-perfect-png",
  "bit-perfect-webp",
 ]
@@ -24,11 +25,13 @@ dependencies = [
  "bit-perfect-core",
  "cc",
  "flate2",
+ "jpeg2000-decoder",
  "libdeflater",
  "libpng-sys",
  "libwebp-sys",
  "libz-sys",
  "miniz_oxide 0.9.1",
+ "openjpeg-sys",
  "proc-macro2",
  "serde_json",
  "sha2",
@@ -43,6 +46,17 @@ dependencies = [
  "flate2",
  "libdeflater",
  "rayon",
+]
+
+[[package]]
+name = "bit-perfect-jpeg2000"
+version = "0.1.0"
+dependencies = [
+ "bit-perfect-conformance",
+ "bit-perfect-core",
+ "bit-perfect-png",
+ "bit-perfect-webp",
+ "png",
 ]
 
 [[package]]
@@ -291,6 +305,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "jpeg2000-decoder"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5addae45a869f3e27c113ae790a26f323851ca82f0a7c7709f0b711fc597011a"
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -380,6 +400,16 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "openjpeg-sys"
+version = "1.0.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92682cb92e7b01e2c020cf8ec12f3374558924bb24621df1112d8a7c93d419ef"
+dependencies = [
+ "cc",
+ "libc",
 ]
 
 [[package]]

@@ -11,10 +11,10 @@ use bit_perfect_core::{
 
 use crate::image::{Work, main_image};
 use crate::level::Level;
-use crate::palette::indices;
 use crate::predictor::Prediction;
 use crate::source::Source;
 use crate::transform::{Chain, Indexed, Transformed};
+use bit_perfect_core::primitives::order::indices;
 
 /// Up to so many pixels, every candidate is compressed at the requested
 /// effort: trials say little about small images, and save little.
