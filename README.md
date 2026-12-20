@@ -4,7 +4,7 @@ Lossless image encoders in pure Rust whose output is **identical on every
 machine**: same version, same image, same options, same bytes, whatever the
 number of cores, the instruction set or the operating system.
 
-> **Status:** early stage. PNG and lossless WebP are available.
+> **Status:** early stage. PNG, lossless WebP and QOI are available.
 > Development is planned with
 > [OpenSpec](https://github.com/Fission-AI/OpenSpec) (see
 > [`openspec/`](openspec/)).
@@ -99,6 +99,24 @@ Sizes and times on the same images, without the four that need 16 bits:
 | our PNG encoder, effort 9 | 63.5 | 53.8 | 290.7 |
 
 A dash marks the encoders that use only one thread.
+
+## QOI
+
+Much faster than the others, with larger files and decoders of a few dozen lines. The files
+are the same bytes that the reference implementation writes, so effort and preset have
+no effect. The format stores 8 bits per sample, with the same rule for 16 as WebP, and has
+no place for metadata, which is an error.
+
+On the same images as WebP, reading and writing files not included:
+
+| Encoder | Total, MB | Millions of pixels per second |
+|---|---|---|
+| ours, 16 threads | 81.1 | 1400 |
+| ours, one thread | 81.1 | 315 |
+| `qoi.h`, the reference (one thread) | 81.1 | 255 |
+| `qoi` 0.4.1 (one thread) | 81.1 | 329 |
+| our PNG encoder, effort 0, 16 threads | 67.5 | 120 |
+| our WebP encoder, effort 0, 16 threads | 54.7 | 36 |
 
 ## Versions and stable output
 

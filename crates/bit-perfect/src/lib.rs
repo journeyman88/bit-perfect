@@ -29,6 +29,7 @@
 //! | Feature | Encoder | Enabled by default |
 //! |---|---|---|
 //! | `png` | `png::PngEncoder` | yes |
+//! | `qoi` | `qoi::QoiEncoder` | yes |
 //! | `webp` | `webp::WebpEncoder` | yes |
 #![cfg_attr(
     feature = "png",
@@ -46,6 +47,23 @@ let image = ImageView::new(2, 1, ChannelLayout::Rgb, Samples::U8(&rgb))?;
 let options = EncodeOptions::default().with_effort(Effort::MAX);
 let file = PngEncoder::new().encode(image, &Metadata::default(), &options)?;
 # assert!(file.starts_with(b"\x89PNG"));
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+"#
+)]
+#![cfg_attr(
+    feature = "qoi",
+    doc = r#"
+A QOI file, the fastest to write and to read:
+
+```
+use bit_perfect::qoi::QoiEncoder;
+use bit_perfect::{ChannelLayout, EncodeOptions, ImageEncoder, ImageView, Metadata, Samples};
+
+let rgb = [255, 0, 0, 0, 255, 0];
+let image = ImageView::new(2, 1, ChannelLayout::Rgb, Samples::U8(&rgb))?;
+let file = QoiEncoder::new().encode(image, &Metadata::default(), &EncodeOptions::default())?;
+# assert!(file.starts_with(b"qoif"));
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 "#
@@ -79,5 +97,7 @@ pub use bit_perfect_core::{
 
 #[cfg(feature = "png")]
 pub use bit_perfect_png as png;
+#[cfg(feature = "qoi")]
+pub use bit_perfect_qoi as qoi;
 #[cfg(feature = "webp")]
 pub use bit_perfect_webp as webp;

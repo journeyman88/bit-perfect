@@ -7,10 +7,12 @@ from the previous release, or "none".
 
 ### Output changes
 
-PNG and WebP: first version.
+PNG, QOI and WebP: first version.
 
 ### Added
 
+- The QOI encoder, `bit_perfect::qoi::QoiEncoder`, behind the feature `qoi`, which is
+  enabled by default.
 - The lossless WebP encoder, `bit_perfect::webp::WebpEncoder`, behind the feature
   `webp`, which is enabled by default.
 - The PNG encoder, `bit_perfect::png::PngEncoder`, behind the feature `png`,
