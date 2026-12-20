@@ -116,10 +116,7 @@ fn choose_cache(pixels: &[Argb], tokens: &[Token], sizes: &[u32], single_thread:
         return *only;
     }
     let spaces = parallel::map(sizes, single_thread, |&bits| {
-        let mut tokens = tokens.to_vec();
-        use_cache(&mut tokens, pixels, &cache::hits(pixels, bits));
-        let alphabets = Alphabets::new(bits);
-        alphabets.size(&alphabets.histogram(&tokens))
+        Alphabets::new(bits).size(&cache::histogram(pixels, tokens, bits))
     });
     let best = sizes.iter().zip(spaces).min_by_key(|&(_, space)| space);
     *best.expect("there is a size").0
