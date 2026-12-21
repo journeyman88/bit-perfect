@@ -14,7 +14,6 @@ bit-perfect-conformance = { path = "../bit-perfect-conformance" }
 bit-perfect-png.workspace = true
 bit-perfect-webp.workspace = true
 qoi = "0.4.1"
-png = "0.18"
 
 [lints]
 workspace = true

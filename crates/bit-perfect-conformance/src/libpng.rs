@@ -101,21 +101,48 @@ pub fn decode(file: &[u8]) -> Result<Image, String> {
 /// Encodes an image in its own color type, with a compression level from 0 to
 /// 9 and a filter chosen for each row.
 pub fn encode(image: &Image, level: u8) -> Result<Vec<u8>, String> {
-    // Checks that the number of samples matches the size.
-    let _ = image.view();
-    let wide: Vec<u8>;
-    let (input, bit_depth) = match &image.samples {
-        SampleBuf::U8(samples) => (samples, 8),
-        SampleBuf::U16(samples) => {
-            wide = samples.iter().flat_map(|v| v.to_be_bytes()).collect();
-            (&wide, 16)
+    Prepared::new(image).encode(level)
+}
+
+/// An image in the form that libpng takes, so that a comparison of speed can
+/// leave out the conversion.
+pub struct Prepared {
+    width: u32,
+    height: u32,
+    channels: u32,
+    bit_depth: u32,
+    /// Big-endian.
+    bytes: Vec<u8>,
+}
+
+impl Prepared {
+    #[must_use]
+    pub fn new(image: &Image) -> Self {
+        // Checks that the number of samples matches the size.
+        let _ = image.view();
+        let (bytes, bit_depth) = match &image.samples {
+            SampleBuf::U8(samples) => (samples.clone(), 8),
+            SampleBuf::U16(samples) => {
+                let bytes = samples.iter().flat_map(|v| v.to_be_bytes());
+                (bytes.collect(), 16)
+            }
+        };
+        Self {
+            width: image.width,
+            height: image.height,
+            channels: image.layout.channels().into(),
+            bit_depth,
+            bytes,
         }
-    };
-    let mut state = State::new(input);
-    (state.width, state.height) = (image.width, image.height);
-    state.channels = image.layout.channels().into();
-    state.bit_depth = bit_depth;
-    // SAFETY: `input` has every row of the image described, and outlives the
-    // call.
-    state.run(|state| unsafe { bp_png_encode(state, level.min(9).into()) })
+    }
+
+    /// Like [`encode`].
+    pub fn encode(&self, level: u8) -> Result<Vec<u8>, String> {
+        let mut state = State::new(&self.bytes);
+        (state.width, state.height) = (self.width, self.height);
+        (state.channels, state.bit_depth) = (self.channels, self.bit_depth);
+        // SAFETY: `bytes` has every row of the image described, and outlives
+        // the call.
+        state.run(|state| unsafe { bp_png_encode(state, level.min(9).into()) })
+    }
 }
