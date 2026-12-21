@@ -79,7 +79,6 @@ dependencies = [
  "bit-perfect-core",
  "bit-perfect-png",
  "bit-perfect-webp",
- "png",
  "qoi",
 ]
 
@@ -91,7 +90,6 @@ dependencies = [
  "bit-perfect-core",
  "bit-perfect-png",
  "image-webp",
- "png",
 ]
 
 [[package]]

@@ -94,6 +94,32 @@ implementation:
 cargo run --release -p bit-perfect-qoi --example compare_qoi -- test-imgs
 ```
 
+These three accept the same options: `-v` checks our files with the reference decoder,
+`-d` adds images made from the others (gray, with a palette, with 12 bits), and `-t FILE`
+writes the size and time of each image as a table. The documentation of
+`bit_perfect_conformance::compare` lists them all. For the times with one thread, set
+`RAYON_NUM_THREADS=1`.
+
+The tables of the README and of `docs/performance_*.md` come from those measurements. To
+write them again, measure everything on an idle computer, one command at a time, first with
+all the threads and then with `RAYON_NUM_THREADS=1`:
+
+```sh
+cargo run --release -p bit-perfect-png --example compare_png -- -d -t png.tsv test-imgs
+cargo run --release -p bit-perfect-webp --example compare_webp -- -d -t webp.tsv test-imgs
+cargo run --release -p bit-perfect-qoi --example compare_qoi -- -d -t qoi.tsv test-imgs
+```
+
+The encoders that use only one thread need only the second. `-n` chooses encoders by name,
+and `-r 3` makes the times of the fast ones steadier. Of several measurements
+of the same encoder, the tables take the shortest time of each image, so measure all the
+encoders the same number of times. The tables of the presets also need
+`-o -e 5 -p PRESET`, with one thread. Then:
+
+```sh
+cargo run -p bit-perfect-conformance --example performance_tables -- README.md docs/performance_*.md *.tsv
+```
+
 ## Checks
 
 The tests need a C compiler, for the libraries they compare with. The published

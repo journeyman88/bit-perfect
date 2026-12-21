@@ -47,48 +47,71 @@ pub fn decode(file: &[u8]) -> Result<Image, String> {
 /// Encodes an image that fits in 8 bits without losses, with one thread, at a
 /// level from 0 to 9. The color of transparent pixels is kept.
 pub fn encode(image: &Image, level: u8) -> Result<Vec<u8>, String> {
-    if !image.fits_8_bits() {
-        return Err("the image needs 16 bits".into());
-    }
-    let rgba: Vec<u8> = image
-        .rgba16()
-        .iter()
-        .flatten()
-        .map(|v| v.to_be_bytes()[0])
-        .collect();
-    let size = |v: u32| c_int::try_from(v).map_err(|e| e.to_string());
-    let (width, height) = (size(image.width)?, size(image.height)?);
-    let mut config = ffi::WebPConfig::new().map_err(|()| "wrong version of libwebp")?;
-    // SAFETY: the configuration is initialized.
-    if unsafe { ffi::WebPConfigLosslessPreset(&mut config, level.min(9).into()) } == 0 {
-        return Err("invalid level".into());
-    }
-    config.exact = 1;
+    Prepared::new(image)?.encode(level)
+}
 
-    let mut picture = ffi::WebPPicture::new().map_err(|()| "wrong version of libwebp")?;
-    let mut writer = MaybeUninit::<ffi::WebPMemoryWriter>::uninit();
-    // SAFETY: the function initializes the writer.
-    let mut writer = unsafe {
-        ffi::WebPMemoryWriterInit(writer.as_mut_ptr());
-        writer.assume_init()
-    };
-    picture.use_argb = 1;
-    (picture.width, picture.height) = (width, height);
-    picture.writer = Some(ffi::WebPMemoryWrite);
-    picture.custom_ptr = ptr::from_mut(&mut writer).cast();
-    // SAFETY: `rgba` has every row of the picture, and the writer outlives
-    // the calls. Both are freed once, after a copy of the result.
-    unsafe {
-        let imported = ffi::WebPPictureImportRGBA(&mut picture, rgba.as_ptr(), width * 4) != 0;
-        let encoded = imported && ffi::WebPEncode(&config, &mut picture) != 0;
-        let result = if encoded {
-            Ok(std::slice::from_raw_parts(writer.mem, writer.size).to_vec())
-        } else {
-            Err(format!("libwebp cannot encode: {:?}", picture.error_code))
+/// An image in the form that libwebp takes, so that a comparison of speed can
+/// leave out the conversion.
+pub struct Prepared {
+    width: c_int,
+    height: c_int,
+    rgba: Vec<u8>,
+}
+
+impl Prepared {
+    pub fn new(image: &Image) -> Result<Self, String> {
+        if !image.fits_8_bits() {
+            return Err("the image needs 16 bits".into());
+        }
+        let size = |v: u32| c_int::try_from(v).map_err(|e| e.to_string());
+        Ok(Self {
+            width: size(image.width)?,
+            height: size(image.height)?,
+            rgba: image
+                .rgba16()
+                .iter()
+                .flatten()
+                .map(|v| v.to_be_bytes()[0])
+                .collect(),
+        })
+    }
+
+    /// Like [`encode`].
+    pub fn encode(&self, level: u8) -> Result<Vec<u8>, String> {
+        let (width, height) = (self.width, self.height);
+        let mut config = ffi::WebPConfig::new().map_err(|()| "wrong version of libwebp")?;
+        // SAFETY: the configuration is initialized.
+        if unsafe { ffi::WebPConfigLosslessPreset(&mut config, level.min(9).into()) } == 0 {
+            return Err("invalid level".into());
+        }
+        config.exact = 1;
+
+        let mut picture = ffi::WebPPicture::new().map_err(|()| "wrong version of libwebp")?;
+        let mut writer = MaybeUninit::<ffi::WebPMemoryWriter>::uninit();
+        // SAFETY: the function initializes the writer.
+        let mut writer = unsafe {
+            ffi::WebPMemoryWriterInit(writer.as_mut_ptr());
+            writer.assume_init()
         };
-        ffi::WebPPictureFree(&mut picture);
-        ffi::WebPMemoryWriterClear(&mut writer);
-        result
+        picture.use_argb = 1;
+        (picture.width, picture.height) = (width, height);
+        picture.writer = Some(ffi::WebPMemoryWrite);
+        picture.custom_ptr = ptr::from_mut(&mut writer).cast();
+        // SAFETY: `rgba` has every row of the picture, and the writer outlives
+        // the calls. Both are freed once, after a copy of the result.
+        unsafe {
+            let imported =
+                ffi::WebPPictureImportRGBA(&mut picture, self.rgba.as_ptr(), width * 4) != 0;
+            let encoded = imported && ffi::WebPEncode(&config, &mut picture) != 0;
+            let result = if encoded {
+                Ok(std::slice::from_raw_parts(writer.mem, writer.size).to_vec())
+            } else {
+                Err(format!("libwebp cannot encode: {:?}", picture.error_code))
+            };
+            ffi::WebPPictureFree(&mut picture);
+            ffi::WebPMemoryWriterClear(&mut writer);
+            result
+        }
     }
 }
 

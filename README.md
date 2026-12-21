@@ -49,28 +49,7 @@ The color type can also be imposed, for readers that need a fixed one.
 ICC profiles, EXIF, XMP, the pixel density and the color space are supported.
 Interlacing and animations are not.
 
-Sizes and times on 71 [real images](docs/tuning-images.md), 83 megapixels in
-all, with a 16-thread processor:
-
-| Encoder | Total, MB | Seconds, 16 threads | Seconds, one thread |
-|---|---|---|---|
-| effort 0 | 74.8 | 0.8 | 3.0 |
-| effort 1 | 74.4 | 0.9 | 4.1 |
-| effort 2 | 74.0 | 1.0 | 4.5 |
-| effort 3 | 73.7 | 2.3 | 10.8 |
-| effort 4 | 73.5 | 2.5 | 12.1 |
-| effort 5 | 71.6 | 5.6 | 25.6 |
-| effort 6 | 71.1 | 7.2 | 33.1 |
-| effort 7 | 71.0 | 9.7 | 44.3 |
-| effort 8 | 70.8 | 22.8 | 116.4 |
-| effort 9 | 70.7 | 56.8 | 299.4 |
-| libpng 1.6.50, level 6 | 80.2 | – | 12.5 |
-| libpng 1.6.50, level 9 | 79.2 | – | 53.1 |
-| `png` 0.18, level 9, adaptive filters | 79.2 | – | 50.4 |
-| oxipng 10.2, level 2 | 71.6 | 20.1 | 26.5 |
-| oxipng 10.2, level 6 | 71.0 | 83.8 | 269.7 |
-
-A dash marks the encoders that use only one thread.
+Sizes and times: [performance of the PNG encoder](docs/performance_png.md).
 
 ## WebP
 
@@ -81,25 +60,7 @@ otherwise. The largest size is 16384×16384. A palette can be imposed.
 ICC profiles, EXIF and XMP are supported. Animations are not, and neither are modes
 that change the pixels to save space.
 
-Sizes and times on the same images, without the four that need 16 bits:
-
-| Encoder | Total, MB | Seconds, 16 threads | Seconds, one thread |
-|---|---|---|---|
-| effort 0 | 54.7 | 2.2 | 3.5 |
-| effort 1 | 54.2 | 2.5 | 5.3 |
-| effort 2 | 53.9 | 2.8 | 6.5 |
-| effort 3 | 50.6 | 6.4 | 20.2 |
-| effort 4 | 49.4 | 8.1 | 27.6 |
-| effort 5 | 48.3 | 13.8 | 57.1 |
-| effort 6 | 48.1 | 19.6 | 99.3 |
-| effort 7 | 47.9 | 24.0 | 122.5 |
-| effort 8 | 47.7 | 36.8 | 197.1 |
-| effort 9 | 47.6 | 69.1 | 406.0 |
-| libwebp 1.6, lossless level 6 | 50.0 | – | 16.7 |
-| libwebp 1.6, lossless level 9 | 48.9 | – | 332.9 |
-| our PNG encoder, effort 9 | 63.5 | 53.8 | 290.7 |
-
-A dash marks the encoders that use only one thread.
+Sizes and times: [performance of the WebP encoder](docs/performance_webp.md).
 
 ## QOI
 
@@ -108,16 +69,35 @@ are the same bytes that the reference implementation writes, so effort and prese
 no effect. The format stores 8 bits per sample, with the same rule for 16 as WebP, and has
 no place for metadata, which is an error.
 
-On the same images as WebP, reading and writing files not included:
+Sizes and times: [performance of the QOI encoder](docs/performance_qoi.md).
 
-| Encoder | Total, MB | Millions of pixels per second |
-|---|---|---|
-| ours, 16 threads | 81.1 | 1400 |
-| ours, one thread | 81.1 | 315 |
-| `qoi.h`, the reference (one thread) | 81.1 | 255 |
-| `qoi` 0.4.1 (one thread) | 81.1 | 329 |
-| our PNG encoder, effort 0, 16 threads | 67.5 | 120 |
-| our WebP encoder, effort 0, 16 threads | 54.7 | 36 |
+## Performance
+
+All the formats, on the [real images](docs/tuning-images.md) that every one can store, those
+without 16 bits per sample. The times go from memory to memory, on a processor with 16
+threads; a dash marks the encoders that use only one. The times with 16 threads are less
+precise, as the documents below explain.
+
+<!-- table summary -->
+67 images, 80.7 megapixels:
+
+| Encoder | Total, MB | Bits per pixel | Seconds, 16 threads | Seconds, one thread | Megapixels per second, one thread |
+|---|---|---|---|---|---|
+| bit-perfect WebP, effort 9 | 47.6 | 4.72 | 84.1 | 407.7 | 0.198 |
+| bit-perfect WebP, effort 5 | 48.3 | 4.79 | 14.5 | 56.9 | 1.42 |
+| libwebp 1.6, lossless level 9 | 48.9 | 4.85 | – | 327.5 | 0.246 |
+| bit-perfect WebP, effort 0 | 54.7 | 5.43 | 1.99 | 3.14 | 25.7 |
+| bit-perfect PNG, effort 9 | 63.5 | 6.29 | 41.9 | 296.2 | 0.272 |
+| bit-perfect PNG, effort 5 | 64.4 | 6.38 | 4.60 | 24.1 | 3.35 |
+| bit-perfect PNG, effort 0 | 67.5 | 6.69 | 0.606 | 2.82 | 28.6 |
+| libpng 1.6.50, level 9 | 71.8 | 7.12 | – | 51.9 | 1.55 |
+| bit-perfect QOI | 81.1 | 8.04 | 0.053 | 0.267 | 302.2 |
+
+<!-- end -->
+
+The documents of each format have every effort, more encoders to compare with, and the
+results for each kind of image: [PNG](docs/performance_png.md),
+[WebP](docs/performance_webp.md) and [QOI](docs/performance_qoi.md).
 
 ## JPEG 2000
 

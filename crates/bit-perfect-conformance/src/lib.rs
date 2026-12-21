@@ -6,6 +6,7 @@
 //! - [`kit`]: the checks every encoder must pass, on the images of
 //!   [`images`] and with the hashes of [`golden`];
 //! - [`bytes`] and [`inflate`]: data and decoders to test compressors;
+//! - [`compare`]: what the examples that compare encoders share;
 //! - [`libpng`]: the reference implementation of PNG, to check and compare;
 //! - [`libwebp`]: the reference implementation of WebP;
 //! - [`vp8l`]: a simple decoder of lossless WebP that tells how an image is
@@ -19,6 +20,7 @@
 //! - [`float_scan`]: finds floating point in the sources.
 
 pub mod bytes;
+pub mod compare;
 pub mod float_scan;
 pub mod golden;
 pub mod images;
