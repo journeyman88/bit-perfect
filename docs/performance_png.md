@@ -207,7 +207,7 @@ From video games.
 The real images of each kind with each preset, at effort 5 and with one thread; `photo16`
 are the photographs with 16 bits per sample.
 
-<!-- table PNG presets -->
+<!-- table PNG presets 5 -->
 | Images | Generic | Photo | Picture | Graphics |
 |---|---|---|---|---|
 | graphics | 7.05 MB, 5.34 s | 7.15 MB, 4.52 s | 7.16 MB, 4.59 s | 7.04 MB, 5.41 s |

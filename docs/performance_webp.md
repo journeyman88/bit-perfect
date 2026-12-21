@@ -200,7 +200,7 @@ From video games.
 
 The real images of each kind with each preset, at effort 5 and with one thread.
 
-<!-- table WebP presets -->
+<!-- table WebP presets 5 -->
 | Images | Generic | Photo | Picture | Graphics |
 |---|---|---|---|---|
 | graphics | 4.35 MB, 13.5 s | 4.55 MB, 28.4 s | 4.55 MB, 28.5 s | 4.35 MB, 13.3 s |

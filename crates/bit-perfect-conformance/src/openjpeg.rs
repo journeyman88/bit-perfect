@@ -263,70 +263,103 @@ pub fn decode_codestream(data: &[u8]) -> Result<Planes, String> {
 /// Encodes the channels of an image as they are, without losses and with one
 /// thread.
 pub fn encode(image: &Image, settings: &Settings) -> Result<Vec<u8>, String> {
-    let (samples, bit_depth): (Vec<i32>, u32) = match &image.samples {
-        SampleBuf::U8(samples) => (samples.iter().map(|&v| v.into()).collect(), 8),
-        SampleBuf::U16(samples) => (samples.iter().map(|&v| v.into()).collect(), 16),
-    };
-    let channels = u32::from(image.layout.channels());
-    let format = if settings.container {
-        ffi::CODEC_FORMAT::OPJ_CODEC_JP2
-    } else {
-        ffi::CODEC_FORMAT::OPJ_CODEC_J2K
-    };
-    let color = if channels < 3 {
-        ffi::COLOR_SPACE::OPJ_CLRSPC_GRAY
-    } else {
-        ffi::COLOR_SPACE::OPJ_CLRSPC_SRGB
-    };
-    let side = |v: u32| c_int::try_from(v).map_err(|e| e.to_string());
-    let smallest = image.width.min(image.height);
-    let smallest = settings.tile.map_or(smallest, |tile| smallest.min(tile));
-    let levels = u32::from(settings.levels).min(smallest.ilog2());
-    // SAFETY: the structures are filled by the library before they are used,
-    // and each component has as many samples as its size says.
-    unsafe {
-        let mut session = Session::new(ffi::opj_create_compress(format), Vec::new(), false);
-        let mut component: ffi::opj_image_cmptparm_t = MaybeUninit::zeroed().assume_init();
-        (component.dx, component.dy) = (1, 1);
-        (component.w, component.h) = (image.width, image.height);
-        (component.prec, component.bpp) = (bit_depth, bit_depth);
-        let mut components = vec![component; channels as usize];
-        session.image = ffi::opj_image_create(channels, components.as_mut_ptr(), color);
-        let target = session.image.as_mut().ok_or("no memory")?;
-        (target.x1, target.y1) = (image.width, image.height);
-        for c in 0..channels as usize {
-            let component = &mut *target.comps.add(c);
-            component.alpha = u16::from(channels % 2 == 0 && c + 1 == channels as usize);
-            let count = image.width as usize * image.height as usize;
-            let data = std::slice::from_raw_parts_mut(component.data, count);
-            let source = samples.iter().skip(c).step_by(channels as usize);
-            for (to, &from) in data.iter_mut().zip(source) {
-                *to = from;
-            }
-        }
+    Prepared::new(image).encode(settings)
+}
 
-        let mut parameters = MaybeUninit::zeroed();
-        ffi::opj_set_default_encoder_parameters(parameters.as_mut_ptr());
-        let mut parameters: ffi::opj_cparameters_t = parameters.assume_init();
-        parameters.numresolution = side(levels + 1)?;
-        parameters.cblockw_init = settings.block.0.into();
-        parameters.cblockh_init = settings.block.1.into();
-        parameters.mode = settings.bypass.into();
-        parameters.tcp_mct = (settings.color_transform && channels > 2).into();
-        parameters.tcp_numlayers = 1;
-        parameters.cp_disto_alloc = 1;
-        if let Some(tile) = settings.tile {
-            parameters.tile_size_on = 1;
-            (parameters.cp_tdx, parameters.cp_tdy) = (side(tile)?, side(tile)?);
+/// An image with a plane for each channel, as the library takes it.
+pub struct Prepared {
+    width: u32,
+    height: u32,
+    bit_depth: u32,
+    planes: Vec<Vec<i32>>,
+}
+
+impl Prepared {
+    #[must_use]
+    pub fn new(image: &Image) -> Self {
+        let channels = usize::from(image.layout.channels());
+        let plane = |c: usize| match &image.samples {
+            SampleBuf::U8(samples) => {
+                let samples = samples.iter().skip(c).step_by(channels);
+                samples.map(|&v| v.into()).collect()
+            }
+            SampleBuf::U16(samples) => {
+                let samples = samples.iter().skip(c).step_by(channels);
+                samples.map(|&v| v.into()).collect()
+            }
+        };
+        Self {
+            width: image.width,
+            height: image.height,
+            bit_depth: match &image.samples {
+                SampleBuf::U8(_) => 8,
+                SampleBuf::U16(_) => 16,
+            },
+            planes: (0..channels).map(plane).collect(),
         }
-        let status = ffi::opj_setup_encoder(session.codec, &mut parameters, session.image);
-        session.check("setup", status)?;
-        let status = ffi::opj_start_compress(session.codec, session.image, session.stream);
-        session.check("start", status)?;
-        let status = ffi::opj_encode(session.codec, session.stream);
-        session.check("image", status)?;
-        let status = ffi::opj_end_compress(session.codec, session.stream);
-        session.check("end", status)?;
-        Ok(std::mem::take(&mut session.memory.data))
+    }
+
+    /// Like [`encode`]. The library takes the samples for itself, so it gets a
+    /// copy of the planes.
+    pub fn encode(&self, settings: &Settings) -> Result<Vec<u8>, String> {
+        let channels = u32::try_from(self.planes.len()).map_err(|e| e.to_string())?;
+        let format = if settings.container {
+            ffi::CODEC_FORMAT::OPJ_CODEC_JP2
+        } else {
+            ffi::CODEC_FORMAT::OPJ_CODEC_J2K
+        };
+        let color = if channels < 3 {
+            ffi::COLOR_SPACE::OPJ_CLRSPC_GRAY
+        } else {
+            ffi::COLOR_SPACE::OPJ_CLRSPC_SRGB
+        };
+        let side = |v: u32| c_int::try_from(v).map_err(|e| e.to_string());
+        let smallest = self.width.min(self.height);
+        let smallest = settings.tile.map_or(smallest, |tile| smallest.min(tile));
+        let levels = u32::from(settings.levels).min(smallest.ilog2());
+        // SAFETY: the structures are filled by the library before they are used,
+        // and each component has as many samples as its size says.
+        unsafe {
+            let mut session = Session::new(ffi::opj_create_compress(format), Vec::new(), false);
+            let mut component: ffi::opj_image_cmptparm_t = MaybeUninit::zeroed().assume_init();
+            (component.dx, component.dy) = (1, 1);
+            (component.w, component.h) = (self.width, self.height);
+            (component.prec, component.bpp) = (self.bit_depth, self.bit_depth);
+            let mut components = vec![component; channels as usize];
+            session.image = ffi::opj_image_create(channels, components.as_mut_ptr(), color);
+            let target = session.image.as_mut().ok_or("no memory")?;
+            (target.x1, target.y1) = (self.width, self.height);
+            for (c, plane) in self.planes.iter().enumerate() {
+                let component = &mut *target.comps.add(c);
+                component.alpha = u16::from(channels % 2 == 0 && c + 1 == self.planes.len());
+                let count = self.width as usize * self.height as usize;
+                let data = std::slice::from_raw_parts_mut(component.data, count);
+                data.copy_from_slice(plane);
+            }
+
+            let mut parameters = MaybeUninit::zeroed();
+            ffi::opj_set_default_encoder_parameters(parameters.as_mut_ptr());
+            let mut parameters: ffi::opj_cparameters_t = parameters.assume_init();
+            parameters.numresolution = side(levels + 1)?;
+            parameters.cblockw_init = settings.block.0.into();
+            parameters.cblockh_init = settings.block.1.into();
+            parameters.mode = settings.bypass.into();
+            parameters.tcp_mct = (settings.color_transform && channels > 2).into();
+            parameters.tcp_numlayers = 1;
+            parameters.cp_disto_alloc = 1;
+            if let Some(tile) = settings.tile {
+                parameters.tile_size_on = 1;
+                (parameters.cp_tdx, parameters.cp_tdy) = (side(tile)?, side(tile)?);
+            }
+            let status = ffi::opj_setup_encoder(session.codec, &mut parameters, session.image);
+            session.check("setup", status)?;
+            let status = ffi::opj_start_compress(session.codec, session.image, session.stream);
+            session.check("start", status)?;
+            let status = ffi::opj_encode(session.codec, session.stream);
+            session.check("image", status)?;
+            let status = ffi::opj_end_compress(session.codec, session.stream);
+            session.check("end", status)?;
+            Ok(std::mem::take(&mut session.memory.data))
+        }
     }
 }

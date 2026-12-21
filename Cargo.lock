@@ -57,7 +57,6 @@ dependencies = [
  "bit-perfect-core",
  "bit-perfect-png",
  "bit-perfect-webp",
- "png",
 ]
 
 [[package]]

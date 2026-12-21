@@ -13,7 +13,6 @@ bit-perfect-core.workspace = true
 bit-perfect-conformance = { path = "../bit-perfect-conformance" }
 bit-perfect-png.workspace = true
 bit-perfect-webp.workspace = true
-png = "0.18"
 
 [lints]
 workspace = true

@@ -71,6 +71,20 @@ no place for metadata, which is an error.
 
 Sizes and times: [performance of the QOI encoder](docs/performance_qoi.md).
 
+## JPEG 2000
+
+Only lossless JPEG 2000 (Part 1), as JP2 files or as the codestream alone. It stores 8
+and 16 bits per sample. On our images it beats PNG on photographs, paintings and scans,
+and above all on photographs with 16 bits; graphics are larger. With 8 bits, WebP is
+smaller on every kind of image: choose JPEG 2000 for 16 bits, or where the format is
+required. A palette can be imposed, but some programs may not support it.
+
+XMP is supported, and EXIF in the place that other programs use, because the standard
+has none. So are ICC profiles, except those with lookup tables, which JP2 files do
+not allow.
+
+Sizes and times: [performance of the JPEG 2000 encoder](docs/performance_jpeg2000.md).
+
 ## Performance
 
 All the formats, on the [real images](docs/tuning-images.md) that every one can store, those
@@ -87,6 +101,10 @@ precise, as the documents below explain.
 | bit-perfect WebP, effort 5 | 48.3 | 4.79 | 14.5 | 56.9 | 1.42 |
 | libwebp 1.6, lossless level 9 | 48.9 | 4.85 | – | 327.5 | 0.246 |
 | bit-perfect WebP, effort 0 | 54.7 | 5.43 | 1.99 | 3.14 | 25.7 |
+| bit-perfect JPEG 2000, effort 9 | 56.6 | 5.62 | 124.1 | 744.5 | 0.108 |
+| bit-perfect JPEG 2000, effort 5 | 56.9 | 5.64 | 12.7 | 98.7 | 0.818 |
+| bit-perfect JPEG 2000, effort 0 | 60.2 | 5.97 | 1.59 | 10.1 | 7.97 |
+| OpenJPEG 2.5, defaults | 60.3 | 5.98 | – | 8.33 | 9.68 |
 | bit-perfect PNG, effort 9 | 63.5 | 6.29 | 41.9 | 296.2 | 0.272 |
 | bit-perfect PNG, effort 5 | 64.4 | 6.38 | 4.60 | 24.1 | 3.35 |
 | bit-perfect PNG, effort 0 | 67.5 | 6.69 | 0.606 | 2.82 | 28.6 |
@@ -97,41 +115,8 @@ precise, as the documents below explain.
 
 The documents of each format have every effort, more encoders to compare with, and the
 results for each kind of image: [PNG](docs/performance_png.md),
-[WebP](docs/performance_webp.md) and [QOI](docs/performance_qoi.md).
-
-## JPEG 2000
-
-Only lossless JPEG 2000 (Part 1), as JP2 files or as the codestream alone. It stores 8
-and 16 bits per sample. On our images it beats PNG on photographs, paintings and scans,
-and above all on photographs with 16 bits; graphics are larger. With 8 bits, WebP is
-smaller on every kind of image: choose JPEG 2000 for 16 bits, or where the format is
-required. A palette can be imposed, but some programs may not support it.
-
-XMP is supported, and EXIF in the place that other programs use, because the standard
-has none. So are ICC profiles, except those with lookup tables, which JP2 files do
-not allow.
-
-Sizes and times on the same 71 images as PNG:
-
-| Encoder | Total, MB | Of which the four with 16 bits | Seconds, 16 threads | Seconds, one thread |
-|---|---|---|---|---|
-| effort 0 | 66.7 | 6.5 | 1.7 | 11.3 |
-| effort 1 | 65.2 | 6.5 | 2.9 | 21.0 |
-| effort 2 | 64.3 | 6.5 | 5.5 | 41.8 |
-| effort 3 | 63.1 | 6.1 | 11.2 | 87.5 |
-| effort 4 | 63.1 | 6.1 | 11.4 | 87.3 |
-| effort 5 | 63.0 | 6.1 | 13.8 | 103.5 |
-| effort 6 | 63.0 | 6.1 | 13.9 | 103.4 |
-| effort 7 | 62.8 | 6.1 | 40.4 | 309.5 |
-| effort 8 | 62.8 | 6.1 | 60.5 | 462.9 |
-| effort 9 | 62.8 | 6.1 | 107.3 | 782.1 |
-| OpenJPEG 2.5, lossless defaults | 66.8 | 6.5 | – | 9.4 |
-| our PNG encoder, effort 9 | 70.7 | 7.2 | 40.9 | 294.1 |
-
-A dash marks the encoders that use only one thread. Efforts 3 and 4 do the same work, and
-so do 5 and 6.
-
-Without the four images with 16 bits, effort 5 gives 56.9 MB and our WebP encoder 48.3 MB.
+[WebP](docs/performance_webp.md), [QOI](docs/performance_qoi.md) and
+[JPEG 2000](docs/performance_jpeg2000.md).
 
 ## Versions and stable output
 

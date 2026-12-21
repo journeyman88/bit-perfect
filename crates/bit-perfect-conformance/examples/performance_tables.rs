@@ -15,8 +15,8 @@
 //! - `kind KIND`: those of a kind, derived ones too;
 //! - `alpha`, `gray`, `few-colors` or `16-bit`: the real images with that
 //!   property;
-//! - `presets`: the sizes and times of each preset at effort 5, on each kind of
-//!   the real images.
+//! - `presets EFFORT`: the sizes and times of each preset at an effort, on each
+//!   kind of the real images.
 //!
 //! `summary` compares the formats. The same encoder must give the same bytes in
 //! every measurement, whatever the threads; of the times, the shortest counts.
@@ -178,6 +178,11 @@ impl Measures {
         let others: &[(&str, u8)] = match format {
             "WebP" => &[("PNG", 5), ("PNG", 9)],
             "QOI" => &[("PNG", 0), ("WebP", 0)],
+            // WebP stores only 8 bits.
+            "JPEG 2000" if images.iter().all(|&i| self.images[i].bits == 8) => {
+                &[("PNG", 5), ("PNG", 9), ("WebP", 5), ("WebP", 9)]
+            }
+            "JPEG 2000" => &[("PNG", 5), ("PNG", 9)],
             _ => &[],
         };
         for (other, effort) in others {
@@ -219,7 +224,7 @@ impl Measures {
         text
     }
 
-    fn presets(&self, format: &str) -> Result<String> {
+    fn presets(&self, format: &str, effort: &str) -> Result<String> {
         let images = self.choose(format, Picture::real);
         let kinds: BTreeSet<&str> = images
             .iter()
@@ -232,7 +237,11 @@ impl Measures {
             let images = self.choose(format, |p| p.kind == kind);
             let _ = write!(text, "| {kind} |");
             for preset in PRESETS {
-                let row = self.sum(format, &format!("bit-perfect, effort 5{preset}"), &images)?;
+                let row = self.sum(
+                    format,
+                    &format!("bit-perfect, effort {effort}{preset}"),
+                    &images,
+                )?;
                 let _ = write!(
                     text,
                     " {} MB, {} s |",
@@ -262,6 +271,7 @@ impl Measures {
         for (format, encoder) in [
             ("PNG", "libpng 1.6.50, level 9"),
             ("WebP", "libwebp 1.6, lossless level 9"),
+            ("JPEG 2000", "OpenJPEG 2.5, defaults"),
         ] {
             rows.push(self.sum(format, encoder, &images)?);
         }
@@ -272,9 +282,13 @@ impl Measures {
         if name == "summary" {
             return self.summary();
         }
-        let (format, what) = name.split_once(' ').ok_or("no format")?;
-        if what == "presets" {
-            return self.presets(format);
+        // Some names of formats have a space.
+        let mut formats = self.encoders.keys().map(|(format, _)| format);
+        let (format, what) = formats
+            .find_map(|f| Some((f, name.strip_prefix(f.as_str())?.strip_prefix(' ')?)))
+            .ok_or("no such format")?;
+        if let Some(effort) = what.strip_prefix("presets ") {
+            return self.presets(format, effort);
         }
         let images = match what.split_once(' ') {
             Some(("kind", kind)) => self.choose(format, |p| p.kind == kind),
